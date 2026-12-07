@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Adopt Mega</string>
+    <string name="title_activity_main">Adopt Mega</string>
+    <string name="package_name">fans.adoptmegaservers.app</string>
+    <string name="custom_url_scheme">fans.adoptmegaservers.app</string>
+</resources>

@@ -1,0 +1,19 @@
+{
+  "appId": "fans.adoptmegaservers.app",
+  "appName": "Adopt Mega",
+  "webDir": "adopt-mega-app",
+  "backgroundColor": "#0e0e10",
+  "android": {
+    "backgroundColor": "#0e0e10",
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": false
+  },
+  "plugins": {
+    "SplashScreen": {
+      "backgroundColor": "#0e0e10",
+      "showSpinner": false,
+      "launchShowDuration": 600,
+      "launchAutoHide": true
+    }
+  }
+}

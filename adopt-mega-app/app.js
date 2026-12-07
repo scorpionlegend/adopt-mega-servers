@@ -1,0 +1,699 @@
+(function () {
+  "use strict";
+
+  var STORE_KEY = "ams-app-v1";
+  var state = {
+    servers: [],
+    filter: "all",
+    query: "",
+    msgQuery: "",
+    activeThread: null,
+    threads: [],
+    alerts: false,
+    installPrompt: null
+  };
+
+  var $ = function (sel, root) { return (root || document).querySelector(sel); };
+  var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
+
+  /* ---------------- storage ---------------- */
+  function loadStore() {
+    try {
+      var raw = localStorage.getItem(STORE_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch (e) { return {}; }
+  }
+  function saveStore(patch) {
+    try {
+      var cur = loadStore();
+      Object.keys(patch).forEach(function (k) { cur[k] = patch[k]; });
+      localStorage.setItem(STORE_KEY, JSON.stringify(cur));
+    } catch (e) { /* private mode */ }
+  }
+
+  /* ---------------- helpers ---------------- */
+  function initials(name) {
+    return String(name || "?").replace(/[^A-Za-z0-9]/g, "").slice(0, 2).toUpperCase() || "?";
+  }
+  function timeLabel(ts) {
+    var d = new Date(ts);
+    return d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  }
+  function dayLabel(ts) {
+    var d = new Date(ts);
+    var now = new Date();
+    var same = d.toDateString() === now.toDateString();
+    if (same) return "Today";
+    var y = new Date(now.getTime() - 86400000);
+    if (d.toDateString() === y.toDateString()) return "Yesterday";
+    return d.toLocaleDateString([], { month: "short", day: "numeric" });
+  }
+  function toast(msg) {
+    var el = $("#toast");
+    el.textContent = msg;
+    el.classList.add("is-on");
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function () { el.classList.remove("is-on"); }, 1900);
+  }
+
+  /* ---------------- notifications ---------------- */
+  function nativeNotifications() {
+    var cap = window.Capacitor;
+    if (!cap || !cap.isNativePlatform || !cap.isNativePlatform()) return null;
+    return (cap.Plugins && cap.Plugins.LocalNotifications) || null;
+  }
+
+  function canNotify() {
+    return !!nativeNotifications() || "Notification" in window;
+  }
+
+  function notifyPermission() {
+    var ln = nativeNotifications();
+    if (ln) {
+      return ln.requestPermissions()
+        .then(function (p) { return p && p.display === "granted" ? "granted" : "denied"; })
+        .catch(function () { return "denied"; });
+    }
+    if (!("Notification" in window)) return Promise.resolve("denied");
+    return Notification.permission === "granted"
+      ? Promise.resolve("granted")
+      : Notification.requestPermission();
+  }
+
+  var notifySeq = 0;
+
+  function showNotification(title, body, tag) {
+    var ln = nativeNotifications();
+    if (ln) {
+      notifySeq = (notifySeq + 1) % 100000;
+      return ln.schedule({
+        notifications: [{
+          id: Math.floor(Date.now() / 1000) % 2000000000 + notifySeq,
+          title: title,
+          body: body,
+          largeBody: body,
+          summaryText: "Adopt Mega",
+          channelId: "ams-alerts",
+          iconColor: "#e8650a",
+          autoCancel: true,
+          isExactNotification: false,
+          isExactMandatory: false
+        }]
+      }).then(function () { return true; }).catch(function () { return false; });
+    }
+    if (!canNotify() || Notification.permission !== "granted") return Promise.resolve(false);
+    var opts = {
+      body: body,
+      icon: "icons/icon-192.png",
+      badge: "icons/icon-192.png",
+      tag: tag || "ams-alert",
+      renotify: true,
+      data: { url: "./" }
+    };
+    if (navigator.serviceWorker && navigator.serviceWorker.ready) {
+      return navigator.serviceWorker.ready
+        .then(function (reg) { return reg.showNotification(title, opts); })
+        .then(function () { return true; })
+        .catch(function () { return false; });
+    }
+    try {
+      new Notification(title, opts);
+      return Promise.resolve(true);
+    } catch (e) {
+      return Promise.resolve(false);
+    }
+  }
+
+  function checkStatusChanges() {
+    var saved = loadStore();
+    var prev = saved.statuses || null;
+    var now = {};
+    state.servers.forEach(function (s) { now[s.id] = s.status; });
+    if (prev && state.alerts) {
+      state.servers.forEach(function (s) {
+        var before = prev[s.id];
+        if (before && before !== s.status) {
+          var online = s.status === "ONLINE";
+          showNotification(
+            "Server " + s.serverNumber + (online ? " is online" : " is offline"),
+            online
+              ? "Hosted by " + (s.host && s.host.name ? s.host.name : "a host") + " — tap to join."
+              : "The host closed this server.",
+            "server-" + s.id
+          );
+        }
+      });
+    }
+    saveStore({ statuses: now });
+  }
+
+  /* ---------------- servers ---------------- */
+  function renderServers() {
+    var list = $("#serverList");
+    var q = state.query.trim().toLowerCase();
+    var items = state.servers.filter(function (s) {
+      var online = s.status === "ONLINE";
+      if (state.filter === "online" && !online) return false;
+      if (state.filter === "offline" && online) return false;
+      if (!q) return true;
+      return (
+        String(s.serverNumber).indexOf(q) !== -1 ||
+        (s.host && s.host.name ? s.host.name.toLowerCase() : "").indexOf(q) !== -1 ||
+        (s.description || "").toLowerCase().indexOf(q) !== -1
+      );
+    });
+
+    list.innerHTML = "";
+    if (!items.length) {
+      var empty = document.createElement("div");
+      empty.className = "empty";
+      empty.innerHTML = "<strong>No servers found</strong>Try a different search or filter.";
+      list.appendChild(empty);
+      return;
+    }
+
+    items.forEach(function (s) {
+      var online = s.status === "ONLINE";
+      var hasLink = !!s.robloxLink && s.robloxLink !== "#";
+      var card = document.createElement("article");
+      card.className = "server-card" + (online ? " is-online" : "");
+
+      var top = document.createElement("div");
+      top.className = "card-top";
+      var num = document.createElement("div");
+      num.className = "num";
+      num.textContent = "#" + s.serverNumber;
+      var status = document.createElement("span");
+      status.className = "status " + (online ? "online" : "offline");
+      status.innerHTML = '<span class="dot ' + (online ? "dot-online" : "dot-offline") + '"></span>' + (online ? "Online" : "Offline");
+      top.appendChild(num);
+      top.appendChild(status);
+
+      var host = document.createElement("div");
+      host.className = "host";
+      host.innerHTML = '<svg class="ico"><use href="#i-user"/></svg><span>Host&nbsp;</span>';
+      var hostName = document.createElement("strong");
+      hostName.textContent = s.host && s.host.name ? s.host.name : "Unassigned";
+      host.appendChild(hostName);
+
+      var desc = document.createElement("p");
+      desc.className = "desc" + (s.description ? "" : " is-empty");
+      desc.textContent = s.description || "No description yet.";
+
+      var actions = document.createElement("div");
+      actions.className = "card-actions";
+
+      var join = document.createElement("button");
+      join.className = "btn btn-primary";
+      if (online && hasLink) {
+        join.textContent = "Join Server";
+        join.addEventListener("click", function () {
+          window.open(s.robloxLink, "_blank", "noopener");
+        });
+      } else if (online && !hasLink) {
+        join.textContent = "Link Coming Soon";
+        join.disabled = true;
+      } else {
+        join.textContent = "Server Offline";
+        join.disabled = true;
+      }
+
+      var copy = document.createElement("button");
+      copy.className = "btn btn-ghost";
+      copy.setAttribute("aria-label", "Copy server link");
+      copy.innerHTML = '<svg class="ico"><use href="#i-copy"/></svg>';
+      copy.addEventListener("click", function () {
+        if (!hasLink) { toast("No link yet"); return; }
+        copyText(s.robloxLink, "Server link copied");
+      });
+
+      actions.appendChild(join);
+      actions.appendChild(copy);
+
+      card.appendChild(top);
+      card.appendChild(host);
+      card.appendChild(desc);
+      card.appendChild(actions);
+      list.appendChild(card);
+    });
+  }
+
+  function copyText(text, okMsg) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { toast(okMsg); }, function () { toast("Copy failed"); });
+      return;
+    }
+    var ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand("copy"); toast(okMsg); } catch (e) { toast("Copy failed"); }
+    document.body.removeChild(ta);
+  }
+
+  function updateStats() {
+    var online = state.servers.filter(function (s) { return s.status === "ONLINE"; }).length;
+    var hosts = {};
+    state.servers.forEach(function (s) { if (s.host && s.host.name) hosts[s.host.name] = 1; });
+    $("#serversSummary").textContent =
+      state.servers.length + (state.servers.length === 1 ? " server" : " servers") + " · " + online + " online";
+    $("#statOnline").textContent = online;
+    $("#statTotal").textContent = state.servers.length;
+    $("#statHosts").textContent = Object.keys(hosts).length;
+  }
+
+  function loadServers() {
+    var btn = $("#refreshBtn");
+    btn.classList.add("is-busy");
+    return fetch("data/servers.json", { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error("bad status"); return r.json(); })
+      .then(function (data) {
+        state.servers = (data.servers || []).slice().sort(function (a, b) { return a.serverNumber - b.serverNumber; });
+        renderServers();
+        updateStats();
+        checkStatusChanges();
+        if (data.fetchedAt) {
+          var d = new Date(data.fetchedAt);
+          $("#snapshotNote").textContent =
+            "Server list snapshot from adoptmegaservers.fans · " +
+            d.toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" });
+        }
+      })
+      .catch(function () {
+        $("#serverList").innerHTML =
+          '<div class="empty"><strong>Could not load servers</strong>Check your connection and pull to refresh.</div>';
+        $("#serversSummary").textContent = "Offline";
+      })
+      .then(function () { btn.classList.remove("is-busy"); });
+  }
+
+  /* ---------------- messages ---------------- */
+  function seedThreads() {
+    var now = Date.now();
+    var min = 60000;
+    return [
+      {
+        id: "team-chat",
+        kind: "channel",
+        name: "team-chat",
+        sub: "Channel · all hosts and admins",
+        unread: 2,
+        messages: [
+          { id: "m1", author: "scorpionlegend", text: "Server 1 is open for the next few hours, come grind.", ts: now - 96 * min },
+          { id: "m2", author: "Giraffe0021", text: "Nice. I'll open mine again tonight after the event resets.", ts: now - 74 * min },
+          { id: "m3", author: "Micca", text: "Anyone else getting lag in the playground?", ts: now - 41 * min },
+          { id: "m4", author: "scorpionlegend", text: "Usually the server needs a refresh. Try rejoining once.", ts: now - 33 * min },
+          { id: "m5", author: "Giraffe0021", text: "Reminder: keep the house doors open so everyone earns bucks.", ts: now - 12 * min }
+        ]
+      },
+      {
+        id: "server-status",
+        kind: "channel",
+        name: "server-status",
+        sub: "Channel · open and close alerts",
+        unread: 0,
+        messages: [
+          { id: "s1", author: "Adopt Me Mega Servers", text: "Server 1 is now ONLINE — hosted by scorpionlegend.", ts: now - 180 * min },
+          { id: "s2", author: "Adopt Me Mega Servers", text: "Server 2 is now OFFLINE.", ts: now - 240 * min },
+          { id: "s3", author: "Adopt Me Mega Servers", text: "Server 3 is now OFFLINE.", ts: now - 300 * min }
+        ]
+      },
+      {
+        id: "dm-scorpionlegend",
+        kind: "dm",
+        name: "scorpionlegend",
+        sub: "Direct message",
+        unread: 0,
+        messages: [
+          { id: "d1", author: "scorpionlegend", text: "Hey! Thanks for helping keep the servers running.", ts: now - 300 * min },
+          { id: "d2", author: "scorpionlegend", text: "Ping me if you need a server opened.", ts: now - 298 * min }
+        ]
+      },
+      {
+        id: "dm-giraffe0021",
+        kind: "dm",
+        name: "Giraffe0021",
+        sub: "Direct message",
+        unread: 0,
+        messages: [
+          { id: "d3", author: "Giraffe0021", text: "My halloween grind home is closed for now, back later tonight.", ts: now - 420 * min }
+        ]
+      },
+      {
+        id: "dm-micca",
+        kind: "dm",
+        name: "Micca",
+        sub: "Direct message",
+        unread: 0,
+        messages: []
+      }
+    ];
+  }
+
+  function renderThreads() {
+    var wrap = $("#threadList");
+    var q = state.msgQuery.trim().toLowerCase();
+    var channels = state.threads.filter(function (t) { return t.kind === "channel"; });
+    var dms = state.threads.filter(function (t) { return t.kind === "dm"; });
+
+    function matches(t) {
+      if (!q) return true;
+      if (t.name.toLowerCase().indexOf(q) !== -1) return true;
+      return t.messages.some(function (m) { return m.text.toLowerCase().indexOf(q) !== -1; });
+    }
+
+    wrap.innerHTML = "";
+
+    function section(label, items) {
+      var shown = items.filter(matches);
+      if (!shown.length) return;
+      var h = document.createElement("div");
+      h.className = "section-label";
+      h.textContent = label;
+      wrap.appendChild(h);
+      shown.forEach(function (t) { wrap.appendChild(threadRow(t)); });
+    }
+
+    section("Channels", channels);
+    section("Direct messages", dms);
+
+    if (!wrap.children.length) {
+      var empty = document.createElement("div");
+      empty.className = "empty";
+      empty.innerHTML = "<strong>No messages found</strong>Try a different search.";
+      wrap.appendChild(empty);
+    }
+
+    var unread = state.threads.reduce(function (n, t) { return n + (t.unread || 0); }, 0);
+    var badge = $("#msgBadge");
+    badge.textContent = unread > 9 ? "9+" : String(unread);
+    badge.hidden = unread === 0;
+  }
+
+  function threadRow(t) {
+    var row = document.createElement("button");
+    row.className = "thread-row";
+    row.type = "button";
+
+    var av = document.createElement("div");
+    av.className = "avatar" + (t.kind === "channel" ? " hash" : "");
+    if (t.kind === "channel") {
+      av.innerHTML = '<svg class="ico"><use href="#i-hash"/></svg>';
+    } else {
+      av.textContent = initials(t.name);
+    }
+
+    var info = document.createElement("div");
+    info.className = "thread-info";
+    var name = document.createElement("strong");
+    name.textContent = (t.kind === "channel" ? "#" : "") + t.name;
+    var last = document.createElement("span");
+    var lm = t.messages[t.messages.length - 1];
+    last.textContent = lm ? lm.author + ": " + lm.text.replace(/\n/g, " ") : "No messages yet";
+    info.appendChild(name);
+    info.appendChild(last);
+
+    row.appendChild(av);
+    row.appendChild(info);
+
+    if (t.unread) {
+      var b = document.createElement("span");
+      b.className = "unread";
+      b.textContent = String(t.unread);
+      row.appendChild(b);
+    }
+
+    row.addEventListener("click", function () { openThread(t.id); });
+    return row;
+  }
+
+  function openThread(id) {
+    var t = state.threads.filter(function (x) { return x.id === id; })[0];
+    if (!t) return;
+    state.activeThread = id;
+    t.unread = 0;
+    renderThreads();
+    saveStore({ threads: state.threads });
+
+    $("#threadName").textContent = (t.kind === "channel" ? "#" : "") + t.name;
+    $("#threadSub").textContent = t.sub;
+    var av = $("#threadAvatar");
+    av.className = "avatar avatar-sm" + (t.kind === "channel" ? " hash" : "");
+    av.innerHTML = t.kind === "channel"
+      ? '<svg class="ico"><use href="#i-hash"/></svg>'
+      : "";
+    if (t.kind !== "channel") av.textContent = initials(t.name);
+
+    renderMessages(t);
+    var overlay = $("#thread");
+    overlay.classList.add("is-open");
+    overlay.setAttribute("aria-hidden", "false");
+    setTimeout(function () { $("#composerInput").focus(); }, 280);
+  }
+
+  function closeThread() {
+    var overlay = $("#thread");
+    overlay.classList.remove("is-open");
+    overlay.setAttribute("aria-hidden", "true");
+    state.activeThread = null;
+  }
+
+  function renderMessages(t) {
+    var body = $("#threadBody");
+    body.innerHTML = "";
+    if (!t.messages.length) {
+      var empty = document.createElement("div");
+      empty.className = "empty";
+      empty.innerHTML = "<strong>No messages yet</strong>Say hello to start the conversation.";
+      body.appendChild(empty);
+      return;
+    }
+    var lastDay = null;
+    t.messages.forEach(function (m) {
+      var day = dayLabel(m.ts);
+      if (day !== lastDay) {
+        var div = document.createElement("div");
+        div.className = "divider";
+        div.textContent = day;
+        body.appendChild(div);
+        lastDay = day;
+      }
+      var row = document.createElement("div");
+      row.className = "msg" + (m.mine ? " mine" : "");
+
+      var av = document.createElement("div");
+      av.className = "avatar";
+      av.textContent = m.mine ? "Y" : initials(m.author);
+
+      var main = document.createElement("div");
+      main.className = "msg-main";
+      var head = document.createElement("div");
+      head.className = "msg-author";
+      var who = document.createElement("strong");
+      who.textContent = m.mine ? "You" : m.author;
+      var time = document.createElement("time");
+      time.textContent = timeLabel(m.ts);
+      head.appendChild(who);
+      head.appendChild(time);
+      var bubble = document.createElement("div");
+      bubble.className = "bubble";
+      bubble.textContent = m.text;
+      main.appendChild(head);
+      main.appendChild(bubble);
+
+      row.appendChild(av);
+      row.appendChild(main);
+      body.appendChild(row);
+    });
+    requestAnimationFrame(function () { body.scrollTop = body.scrollHeight; });
+  }
+
+  function sendMessage(text) {
+    var t = state.threads.filter(function (x) { return x.id === state.activeThread; })[0];
+    if (!t) return;
+    t.messages.push({ id: "u" + Date.now(), author: "You", mine: true, text: text, ts: Date.now() });
+    saveStore({ threads: state.threads });
+    renderMessages(t);
+    renderThreads();
+  }
+
+  /* ---------------- tabs ---------------- */
+  function switchTab(name) {
+    $$(".view").forEach(function (v) {
+      v.classList.toggle("is-active", v.getAttribute("data-view") === name);
+    });
+    $$(".tab").forEach(function (b) {
+      var on = b.getAttribute("data-tab") === name;
+      b.classList.toggle("is-active", on);
+      b.setAttribute("aria-selected", on ? "true" : "false");
+    });
+    if (name !== "messages") closeThread();
+    var view = $('.view[data-view="' + name + '"]');
+    if (view) view.scrollTop = 0;
+  }
+
+  /* ---------------- init ---------------- */
+  function init() {
+    var saved = loadStore();
+    state.threads = seedThreads();
+    if (saved.threads && Array.isArray(saved.threads)) {
+      // keep local sent messages, refresh seeded content
+      state.threads.forEach(function (t) {
+        var old = saved.threads.filter(function (o) { return o.id === t.id; })[0];
+        if (old && Array.isArray(old.messages)) {
+          var mine = old.messages.filter(function (m) { return m.mine; });
+          t.messages = t.messages.concat(mine);
+          t.unread = 0;
+        }
+      });
+    }
+    state.alerts = !!saved.alerts;
+    if (state.alerts) {
+      notifyPermission().then(function (perm) {
+        if (perm !== "granted") {
+          state.alerts = false;
+          saveStore({ alerts: false });
+          $("#alertSwitch").setAttribute("aria-checked", "false");
+        }
+      });
+    }
+    $("#alertSwitch").setAttribute("aria-checked", state.alerts ? "true" : "false");
+
+    var nativeLn = nativeNotifications();
+    if (nativeLn && nativeLn.createChannel) {
+      nativeLn.createChannel({
+        id: "ams-alerts",
+        name: "Server alerts",
+        description: "Server open and close alerts",
+        importance: 4,
+        visibility: 1,
+        lights: true,
+        lightColor: "#e8650a",
+        vibration: true
+      }).catch(function () {});
+    }
+
+    renderThreads();
+    loadServers();
+
+    $$(".tab").forEach(function (b) {
+      b.addEventListener("click", function () { switchTab(b.getAttribute("data-tab")); });
+    });
+
+    $$(".chip").forEach(function (c) {
+      c.addEventListener("click", function () {
+        state.filter = c.getAttribute("data-filter");
+        $$(".chip").forEach(function (x) {
+          var on = x === c;
+          x.classList.toggle("is-on", on);
+          x.setAttribute("aria-selected", on ? "true" : "false");
+        });
+        renderServers();
+      });
+    });
+
+    $("#serverSearch").addEventListener("input", function (e) {
+      state.query = e.target.value;
+      renderServers();
+    });
+    $("#msgSearch").addEventListener("input", function (e) {
+      state.msgQuery = e.target.value;
+      renderThreads();
+    });
+
+    $("#refreshBtn").addEventListener("click", function () {
+      loadServers().then(function () { toast("Servers refreshed"); });
+    });
+
+    $("#threadBack").addEventListener("click", closeThread);
+    $("#composer").addEventListener("submit", function (e) {
+      e.preventDefault();
+      var input = $("#composerInput");
+      var text = input.value.trim();
+      if (!text) return;
+      input.value = "";
+      sendMessage(text);
+    });
+
+    $("#alertSwitch").addEventListener("click", function () {
+      var sw = this;
+      function set(on) {
+        state.alerts = on;
+        sw.setAttribute("aria-checked", on ? "true" : "false");
+        saveStore({ alerts: on });
+      }
+      if (state.alerts) {
+        set(false);
+        toast("Server alerts off");
+        return;
+      }
+      if (!canNotify()) {
+        toast("This browser can't show notifications");
+        return;
+      }
+      var ask = notifyPermission();
+      ask.then(function (perm) {
+        if (perm === "granted") {
+          set(true);
+          toast("Server alerts on");
+          showNotification("Alerts are on", "You'll be notified when a server opens or closes.", "ams-welcome");
+        } else {
+          set(false);
+          toast("Notifications blocked — allow them in browser settings");
+        }
+      });
+    });
+
+    $("#testNotifyBtn").addEventListener("click", function () {
+      if (!canNotify()) {
+        toast("This browser can't show notifications");
+        return;
+      }
+      var ask = notifyPermission();
+      ask.then(function (perm) {
+        if (perm !== "granted") {
+          toast("Allow notifications to send a test");
+          return;
+        }
+        showNotification("Server 1 is online", "Hosted by scorpionlegend — tap to join.", "ams-test")
+          .then(function (ok) { toast(ok ? "Test notification sent" : "Could not show notification"); });
+      });
+    });
+
+    $("#newMsgBtn").addEventListener("click", function () {
+      toast("Pick a conversation below");
+      var list = $("#threadList");
+      if (list) list.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+
+    window.addEventListener("beforeinstallprompt", function (e) {
+      e.preventDefault();
+      state.installPrompt = e;
+      $("#installGroup").hidden = false;
+    });
+    $("#installBtn").addEventListener("click", function () {
+      if (!state.installPrompt) return;
+      state.installPrompt.prompt();
+      state.installPrompt = null;
+      $("#installGroup").hidden = true;
+    });
+
+    if (nativeNotifications()) {
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.getRegistrations()
+          .then(function (regs) { regs.forEach(function (r) { r.unregister(); }); })
+          .catch(function () {});
+      }
+    } else if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0) {
+      navigator.serviceWorker.register("sw.js").catch(function () {});
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
+})();

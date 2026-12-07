@@ -1,0 +1,27 @@
+node_modules/
+.jdk/
+adopt-mega-app.zip
+
+# Android build output and machine-specific config
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/keystore.properties
+android/*.keystore
+android/*.jks
+
+# Generated copies of the web app (regenerate with `npx cap sync`)
+android/app/src/main/assets/public/
+android/app/src/main/assets/capacitor.config.json
+ios/App/App/public/
+ios/App/App/capacitor.config.json
+
+# Xcode
+ios/DerivedData/
+ios/App/Pods/
+*.xcuserdatad/
+xcuserdata/
+
+*.log
+.DS_Store
