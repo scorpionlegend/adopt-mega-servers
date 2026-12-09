@@ -36,7 +36,7 @@ Adopt Me Mega Servers is a community server tracker. It is not affiliated with,
 endorsed by or sponsored by Roblox Corporation or Uplift Games.
 
 **Category** Tools (alternate: Entertainment)
-**Contact email** alband3000@gmail.com
+**Contact email** YOUR_CONTACT_EMAIL
 **Privacy policy URL** https://adoptmegaservers.fans/privacy
 
 ## Data safety answers
