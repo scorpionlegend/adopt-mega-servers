@@ -923,88 +923,107 @@
     return Promise.all(jobs);
   }
 
-  function wirePullToRefresh() {
+  function refreshThread() {
+    var t = state.threads.filter(function (x) { return x.id === state.activeThread; })[0];
+    if (!t || !t.remoteId || !state.auth) return Promise.resolve();
+    return apiFetch("/messages/" + encodeURIComponent(t.remoteId))
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (body) {
+        if (!body || state.activeThread !== t.id) return;
+        t.messages = normalizeMessages(body, state.meId);
+        renderMessages(t);
+        renderThreads();
+      })
+      .catch(function () {});
+  }
+
+  function attachPull(el, ind, label, onRefresh) {
     var THRESHOLD = 64;
     var MAX = 104;
-    var ind = $("#pullIndicator");
-    var label = $("#pullLabel");
+    var startY = 0;
+    var dist = 0;
+    var tracking = false;
+    var busy = false;
 
-    function paint(dist, busy) {
-      ind.classList.toggle("is-on", !!busy || dist > 4);
-      ind.classList.toggle("is-busy", !!busy);
-      label.textContent = busy
-        ? "Refreshing…"
-        : dist >= THRESHOLD ? "Release to refresh" : "Pull to refresh";
+    function paint(d, isBusy) {
+      ind.classList.toggle("is-on", !!isBusy || d > 4);
+      ind.classList.toggle("is-busy", !!isBusy);
+      label.textContent = isBusy
+        ? "Refreshing..."
+        : d >= THRESHOLD ? "Release to refresh" : "Pull to refresh";
     }
 
-    function settle(view) {
-      view.style.transition = "transform 0.22s ease";
-      view.style.transform = "";
+    function settle() {
+      el.style.transition = "transform 0.22s ease";
+      el.style.transform = "";
     }
 
-    $$(".view").forEach(function (view) {
-      var startY = 0;
-      var dist = 0;
-      var tracking = false;
-      var busy = false;
-
-      view.addEventListener("touchstart", function (e) {
-        if (busy || e.touches.length !== 1 || view.scrollTop > 0) {
-          tracking = false;
-          return;
-        }
-        tracking = true;
-        dist = 0;
-        startY = e.touches[0].clientY;
-      }, { passive: true });
-
-      view.addEventListener("touchmove", function (e) {
-        if (!tracking || busy) return;
-        var dy = e.touches[0].clientY - startY;
-        if (dy <= 0 || view.scrollTop > 0) {
-          if (dist) {
-            dist = 0;
-            view.style.transition = "none";
-            view.style.transform = "";
-            paint(0, false);
-          }
-          return;
-        }
-        dist = Math.min(MAX, dy * 0.55);
-        view.style.transition = "none";
-        view.style.transform = "translateY(" + dist + "px)";
-        paint(dist, false);
-        if (e.cancelable) e.preventDefault();
-      }, { passive: false });
-
-      view.addEventListener("touchend", function () {
-        if (!tracking) return;
+    el.addEventListener("touchstart", function (e) {
+      if (busy || e.touches.length !== 1 || el.scrollTop > 0) {
         tracking = false;
-        if (dist < THRESHOLD) {
-          dist = 0;
-          settle(view);
-          paint(0, false);
-          return;
-        }
-        busy = true;
-        view.style.transition = "transform 0.22s ease";
-        view.style.transform = "translateY(" + THRESHOLD + "px)";
-        paint(dist, true);
-        refreshView(view.getAttribute("data-view")).then(function () {
-          busy = false;
-          dist = 0;
-          settle(view);
-          paint(0, false);
-        });
-      });
+        return;
+      }
+      tracking = true;
+      dist = 0;
+      startY = e.touches[0].clientY;
+    }, { passive: true });
 
-      view.addEventListener("touchcancel", function () {
-        tracking = false;
+    el.addEventListener("touchmove", function (e) {
+      if (!tracking || busy) return;
+      var dy = e.touches[0].clientY - startY;
+      if (dy <= 0 || el.scrollTop > 0) {
+        if (dist) {
+          dist = 0;
+          el.style.transition = "none";
+          el.style.transform = "";
+          paint(0, false);
+        }
+        return;
+      }
+      dist = Math.min(MAX, dy * 0.55);
+      el.style.transition = "none";
+      el.style.transform = "translateY(" + dist + "px)";
+      paint(dist, false);
+      if (e.cancelable) e.preventDefault();
+    }, { passive: false });
+
+    el.addEventListener("touchend", function () {
+      if (!tracking) return;
+      tracking = false;
+      if (dist < THRESHOLD) {
         dist = 0;
-        settle(view);
+        settle();
+        paint(0, false);
+        return;
+      }
+      busy = true;
+      el.style.transition = "transform 0.22s ease";
+      el.style.transform = "translateY(" + THRESHOLD + "px)";
+      paint(dist, true);
+      Promise.resolve(onRefresh()).then(function () {
+        busy = false;
+        dist = 0;
+        settle();
         paint(0, false);
       });
     });
+
+    el.addEventListener("touchcancel", function () {
+      tracking = false;
+      dist = 0;
+      settle();
+      paint(0, false);
+    });
+  }
+
+  function wirePullToRefresh() {
+    $$(".view").forEach(function (view) {
+      attachPull(view, $("#pullIndicator"), $("#pullLabel"), function () {
+        return refreshView(view.getAttribute("data-view"));
+      });
+    });
+    var body = $("#threadBody");
+    if (body) attachPull(body, $("#threadPull"), $("#threadPullLabel"), refreshThread);
   }
 
   /* ---------------- init ---------------- */

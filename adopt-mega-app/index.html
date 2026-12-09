@@ -212,7 +212,13 @@
         </div>
         <div class="avatar avatar-sm" id="threadAvatar"><svg class="ico"><use href="#i-hash"/></svg></div>
       </header>
-      <div class="thread-body" id="threadBody"></div>
+      <div class="thread-scroll" id="threadScroll">
+        <div class="pull" id="threadPull" aria-hidden="true">
+          <span class="pull-spin"></span>
+          <span id="threadPullLabel">Pull to refresh</span>
+        </div>
+        <div class="thread-body" id="threadBody"></div>
+      </div>
       <form class="composer" id="composer">
         <input id="composerInput" type="text" placeholder="Message" autocomplete="off" enterkeyhint="send" />
         <button class="send-btn" type="submit" aria-label="Send">

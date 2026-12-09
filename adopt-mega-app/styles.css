@@ -617,6 +617,13 @@ body {
   scrollbar-width: none;
 }
 .thread-body::-webkit-scrollbar { display: none; }
+.thread-scroll {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
 
 .divider {
   display: flex;
