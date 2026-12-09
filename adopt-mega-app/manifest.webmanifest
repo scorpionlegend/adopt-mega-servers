@@ -2,7 +2,7 @@
   "name": "Adopt Me Mega Servers",
   "short_name": "Adopt Mega",
   "description": "Find an open Adopt Me grind server, message the team and manage your account.",
-  "id": "/",
+  "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

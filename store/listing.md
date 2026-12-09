@@ -67,6 +67,7 @@ third-party IP — answer it honestly: this is an unofficial community tracker.
 | App icon | 512×512 PNG, 32-bit | `adopt-mega-app/icons/icon-512.png` — ready |
 | Feature graphic | 1024×500 PNG | `store/feature-graphic.png` — ready |
 | Phone screenshots | 2–8, min 1080px on the short side | `store/screenshots/01-servers.png`, `02-messages.png`, `03-account.png`, `04-notification.png` — captured from emulator at 1080×2400 |
+| iOS screenshots | 6.9" — 1320×2868 | `store/screenshots-ios/01-servers.png`, `02-messages.png`, `03-account.png` — captured from iPhone 18 Pro Max simulator |
 | Tablet screenshots | optional | not captured |
 
 ## Do not advertise yet
