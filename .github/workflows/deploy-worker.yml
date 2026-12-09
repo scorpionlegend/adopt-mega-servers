@@ -1,0 +1,101 @@
+name: Deploy Push Worker
+
+# Deploys worker/ to Cloudflare Workers on push to main.
+#
+# Required repository secrets (Settings -> Secrets and variables -> Actions):
+#   CLOUDFLARE_API_TOKEN   token with "Edit Cloudflare Workers" permissions
+#   CLOUDFLARE_ACCOUNT_ID  from the Cloudflare dashboard URL
+#   VAPID_PRIVATE_KEY      base64url private key from `npx web-push generate-vapid-keys`
+#
+# The KV namespace id and the VAPID public key live in worker/wrangler.jsonc and
+# are committed on purpose: neither is secret.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "worker/**"
+      - ".github/workflows/deploy-worker.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-worker
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check required secrets
+        env:
+          API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+        run: |
+          missing=""
+          [ -z "$API_TOKEN" ] && missing="$missing CLOUDFLARE_API_TOKEN"
+          [ -z "$ACCOUNT_ID" ] && missing="$missing CLOUDFLARE_ACCOUNT_ID"
+          [ -z "$VAPID_PRIVATE_KEY" ] && missing="$missing VAPID_PRIVATE_KEY"
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secrets:$missing"
+            echo "Add them under Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+          echo "All required secrets are present."
+
+      - name: Check wrangler.jsonc is configured
+        run: |
+          if grep -q "REPLACE_WITH_KV_NAMESPACE_ID" worker/wrangler.jsonc; then
+            echo "::error::worker/wrangler.jsonc still has the KV namespace placeholder."
+            echo "Run: npx wrangler kv namespace create SUBS"
+            echo "then paste the returned id into kv_namespaces[0].id and commit."
+            exit 1
+          fi
+          if grep -q "REPLACE_WITH_VAPID_PUBLIC_KEY" worker/wrangler.jsonc; then
+            echo "::error::worker/wrangler.jsonc still has the VAPID public key placeholder."
+            exit 1
+          fi
+          echo "wrangler.jsonc is configured."
+
+      - name: Run push tests
+        run: npm run test
+
+      - name: Deploy
+        id: deploy
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: worker
+          wranglerVersion: "4"
+          command: deploy
+          secrets: |
+            VAPID_PRIVATE_KEY
+        env:
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+
+      - name: Smoke test
+        env:
+          DEPLOYMENT_URL: ${{ steps.deploy.outputs.deployment-url }}
+        run: |
+          set -euo pipefail
+          if [ -z "${DEPLOYMENT_URL:-}" ]; then
+            echo "::warning::No deployment URL reported; skipping smoke test."
+            exit 0
+          fi
+          url="${DEPLOYMENT_URL%/}/health"
+          echo "Checking $url"
+          for i in 1 2 3 4 5; do
+            code=$(curl -s -o /tmp/health.json -w "%{http_code}" --max-time 20 "$url" || echo 000)
+            if [ "$code" = "200" ]; then
+              echo "Health OK:"; cat /tmp/health.json; exit 0
+            fi
+            echo "attempt $i -> $code"; sleep 10
+          done
+          echo "::error::Worker health check did not return 200"
+          exit 1
