@@ -97,11 +97,12 @@ async function listSubscriptions(env) {
   return out;
 }
 
-async function broadcast(env, payload, category) {
+async function broadcast(env, payload, category, exclude) {
   const all = await listSubscriptions(env);
-  const subs = category
+  const subs = (category
     ? all.filter(({ sub }) => prefsOf(sub)[category])
-    : all;
+    : all
+  ).filter(({ sub }) => !exclude || sub.endpoint !== exclude);
   if (!subs.length) {
     return { sent: 0, pruned: 0, total: all.length, matched: 0, errors: [] };
   }
@@ -227,6 +228,7 @@ export default {
       }
       const from = String((body && body.from) || "a host").slice(0, 60);
       const preview = String((body && body.preview) || "Sent you a message").slice(0, 140);
+      const exclude = body && body.exclude ? String(body.exclude) : null;
       const result = await broadcast(
         env,
         {
@@ -235,7 +237,8 @@ export default {
           url: "./",
           tag: "dm-" + String((body && body.threadId) || from)
         },
-        "dm"
+        "dm",
+        exclude
       );
       return json(result);
     }

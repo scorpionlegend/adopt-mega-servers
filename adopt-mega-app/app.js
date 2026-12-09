@@ -146,6 +146,29 @@
       .catch(function () { return false; });
   }
 
+  // Ask the push server to alert other subscribers that a DM was sent.
+  // The sender's own endpoint is excluded so the device that sent it stays quiet.
+  function notifyDm(from, preview, threadId) {
+    if (!PUSH_SERVER || !pushSupported()) return Promise.resolve(false);
+    if (!state.alerts || !state.prefs.dm) return Promise.resolve(false);
+    var base = PUSH_SERVER.replace(/\/$/, "");
+    return navigator.serviceWorker.ready
+      .then(function (reg) { return reg.pushManager.getSubscription(); })
+      .then(function (sub) {
+        return fetch(base + "/notify-dm", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            from: from,
+            preview: preview,
+            threadId: threadId,
+            exclude: sub ? sub.endpoint : null
+          })
+        }).then(function (r) { return r.ok; });
+      })
+      .catch(function () { return false; });
+  }
+
   // Reflect the category choices in the UI; they are inert until alerts are on.
   function renderPrefs() {
     $$("[data-pref]").forEach(function (b) {
@@ -623,6 +646,7 @@
     saveStore({ threads: state.threads });
     renderMessages(t);
     renderThreads();
+    if (t.kind === "dm") notifyDm("You", text, t.id);
   }
 
   /* ---------------- tabs ---------------- */
@@ -818,4 +842,8 @@
   } else {
     init();
   }
+
+  // Lets an external message source (or a test) raise a DM alert.
+  window.AMS = window.AMS || {};
+  window.AMS.notifyDm = notifyDm;
 })();

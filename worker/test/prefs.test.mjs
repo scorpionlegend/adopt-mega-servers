@@ -136,6 +136,23 @@ pushes.length = 0;
 body = await (await call("/notify-dm", { from: "scorpionlegend", preview: "hey", threadId: "t1" })).json();
 check("dm delivered when enabled", body.sent === 1 && pushes.length === 1, JSON.stringify(body));
 
+// A sender's own endpoint is skipped so the sending device stays quiet.
+pushes.length = 0;
+const selfOnly = await worker.fetch(
+  new Request("https://push.test/notify-dm", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ from: "You", preview: "hi", threadId: "t1", exclude: sub("A").endpoint })
+  }),
+  env
+);
+const selfBody = await selfOnly.json();
+check(
+  "dm excludes the sender endpoint",
+  selfBody.sent === 0 && pushes.length === 0,
+  JSON.stringify(selfBody)
+);
+
 console.log("refresh detection");
 
 // Seed state, then change only the link: that is a refresh, not an open/close.
