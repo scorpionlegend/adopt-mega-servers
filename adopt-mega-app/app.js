@@ -741,6 +741,7 @@
         state.alerts = on;
         sw.setAttribute("aria-checked", on ? "true" : "false");
         saveStore({ alerts: on });
+        renderPrefs();
       }
       if (state.alerts) {
         set(false);
