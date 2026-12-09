@@ -93,9 +93,12 @@
         .catch(function () { return "denied"; });
     }
     if (!("Notification" in window)) return Promise.resolve("denied");
-    return Notification.permission === "granted"
-      ? Promise.resolve("granted")
-      : Notification.requestPermission();
+    if (Notification.permission === "granted") return Promise.resolve("granted");
+    return Notification.requestPermission().then(function (p) {
+      // Trust the stored permission, not just the resolved value: some browsers
+      // resolve "granted" while the origin stays blocked.
+      return p === "granted" && Notification.permission === "granted" ? "granted" : "denied";
+    });
   }
 
   var notifySeq = 0;
