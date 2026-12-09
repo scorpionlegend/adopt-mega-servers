@@ -84,6 +84,9 @@ body {
 }
 .view::-webkit-scrollbar { display: none; }
 .view.is-active { display: flex; }
+/* Children keep their natural height so the view scrolls instead of squashing
+   them; without this a tall group is clipped by its own overflow: hidden. */
+.view > * { flex-shrink: 0; }
 
 .app-head {
   display: flex;
