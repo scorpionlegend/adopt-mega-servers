@@ -86,6 +86,7 @@ async function broadcast(env, payload) {
 
   let sent = 0;
   let pruned = 0;
+  const errors = [];
   const results = await Promise.allSettled(
     subs.map(async ({ key, sub }) => {
       const r = await sendPush(sub, body, vapid);
@@ -93,15 +94,20 @@ async function broadcast(env, payload) {
         await env.SUBS.delete(key);
         return { pruned: true };
       }
-      return { sent: r.ok };
+      if (!r.ok) return { error: "status " + r.status };
+      return { sent: true };
     })
   );
   for (const r of results) {
-    if (r.status !== "fulfilled") continue;
+    if (r.status === "rejected") {
+      errors.push(String((r.reason && r.reason.message) || r.reason));
+      continue;
+    }
     if (r.value.pruned) pruned++;
     else if (r.value.sent) sent++;
+    else if (r.value.error) errors.push(r.value.error);
   }
-  return { sent, pruned, total: subs.length };
+  return { sent, pruned, total: subs.length, errors };
 }
 
 export default {
