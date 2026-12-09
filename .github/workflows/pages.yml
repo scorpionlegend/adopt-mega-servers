@@ -35,6 +35,10 @@ jobs:
 
       - name: Configure Pages
         uses: actions/configure-pages@v5
+        with:
+          # Creates the Pages site on first run using this workflow's
+          # pages: write token, so no manual Settings step is needed.
+          enablement: true
 
       - name: Upload app
         uses: actions/upload-pages-artifact@v3
