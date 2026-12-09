@@ -275,6 +275,7 @@ body {
 .btn-primary:active { filter: brightness(1.08); }
 .btn-primary[disabled] { background: var(--card-2); color: var(--muted-2); border-color: var(--border); cursor: default; }
 .btn-sm { height: 36px; padding: 0 14px; font-size: 13px; border-radius: 10px; flex: none; }
+#profileBtn { height: 30px; padding: 0 11px; font-size: 12px; border-radius: 9px; }
 .btn-ghost {
   width: 42px;
   padding: 0;

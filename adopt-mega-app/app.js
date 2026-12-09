@@ -12,6 +12,7 @@
     alerts: false,
     prefs: { open: true, close: true, refresh: false, dm: true },
     auth: null,
+    meId: null,
     installPrompt: null
   };
 
@@ -252,6 +253,7 @@
   function logout() {
     var token = state.auth && state.auth.token;
     state.auth = null;
+    state.meId = null;
     saveStore({ auth: null });
     state.threads = seedThreads();
     renderAuth();
@@ -264,35 +266,73 @@
     }).catch(function () {});
   }
 
-  // The website's message payload is normalised into the thread shape the UI uses.
+  // The website's /api/messages returns { me, team, groups, contacts, latestPing }.
   function normalizeThreads(payload) {
-    var list = Array.isArray(payload)
-      ? payload
-      : (payload && (payload.threads || payload.conversations || payload.messages || payload.data)) || [];
-    if (!Array.isArray(list)) list = [];
-    return list.map(function (t, i) {
-      var id = String(t.id || t.threadId || t.conversationId || "site-" + i);
-      var other = t.otherUser || t.participant || t.user || t.recipient || null;
-      var name = t.name || t.title || (other && (other.username || other.name)) || t.username || "Conversation";
-      var msgs = t.messages || t.items || [];
-      if (!Array.isArray(msgs)) msgs = [];
+    var out = [];
+    if (!payload || typeof payload !== "object") return out;
+
+    function preview(lm, fallbackAuthor) {
+      if (!lm) return [];
+      return [{
+        id: String(lm.id || "last"),
+        author: lm.fromMe ? "You" : String(lm.senderName || fallbackAuthor || "Them"),
+        mine: !!lm.fromMe,
+        text: String(lm.body || ""),
+        ts: lm.createdAt || Date.now()
+      }];
+    }
+
+    if (payload.team) {
+      out.push({
+        id: "site-team",
+        remoteId: "team",
+        kind: "channel",
+        name: "Team Chat",
+        sub: "Hosts & admins",
+        unread: Number(payload.team.unread || 0) || 0,
+        messages: preview(payload.team.lastMessage)
+      });
+    }
+
+    (payload.groups || []).forEach(function (g) {
+      out.push({
+        id: "site-g-" + g.id,
+        remoteId: "g-" + g.id,
+        kind: "channel",
+        name: String(g.name || "Channel"),
+        sub: g.kind === "ANNOUNCEMENT" ? "Announcement" : "Channel",
+        unread: Number(g.unread || 0) || 0,
+        messages: preview(g.lastMessage)
+      });
+    });
+
+    (payload.contacts || []).forEach(function (c) {
+      out.push({
+        id: "site-" + c.id,
+        remoteId: String(c.id),
+        kind: "dm",
+        name: String(c.name || "Conversation"),
+        sub: "Direct message",
+        unread: Number(c.unread || 0) || 0,
+        messages: preview(c.lastMessage, c.name)
+      });
+    });
+
+    return out;
+  }
+
+  // A thread's messages come from /api/messages/{threadId} as { messages, group }.
+  function normalizeMessages(payload, meId) {
+    var list = (payload && payload.messages) || [];
+    if (!Array.isArray(list)) return [];
+    return list.map(function (m, i) {
+      var sender = m.sender || {};
       return {
-        id: "site-" + id,
-        kind: t.kind === "channel" || t.isChannel ? "channel" : "dm",
-        name: String(name),
-        sub: t.kind === "channel" || t.isChannel ? "Channel" : "Direct message",
-        unread: Number(t.unreadCount || t.unread || 0) || 0,
-        messages: msgs.map(function (m, j) {
-          var author = m.author || m.sender || m.from || {};
-          var authorName = typeof author === "string" ? author : (author.username || author.name || "Them");
-          return {
-            id: String(m.id || id + "-" + j),
-            author: authorName,
-            mine: !!(m.mine || m.isMine || (state.auth && authorName === state.auth.email)),
-            text: String(m.text || m.body || m.content || ""),
-            ts: m.createdAt || m.ts || m.timestamp || Date.now()
-          };
-        })
+        id: String(m.id || "m" + i),
+        author: String(sender.name || "Them"),
+        mine: !!(meId && m.senderId === meId),
+        text: String(m.body || ""),
+        ts: m.createdAt || Date.now()
       };
     });
   }
@@ -305,14 +345,14 @@
           state.auth = null;
           saveStore({ auth: null });
           renderAuth();
+          renderThreads();
           return false;
         }
         return r.json().then(function (body) {
-          var threads = normalizeThreads(body);
-          if (threads.length) {
-            state.threads = threads;
-            renderThreads();
-          }
+          state.meId = (body && body.me && body.me.id) || null;
+          state.threads = normalizeThreads(body);
+          renderAuth();
+          renderThreads();
           return true;
         });
       })
@@ -736,6 +776,17 @@
     if (t.kind !== "channel") av.textContent = initials(t.name);
 
     renderMessages(t);
+    if (t.remoteId && state.auth) {
+      apiFetch("/messages/" + encodeURIComponent(t.remoteId))
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (body) {
+          if (!body || state.activeThread !== id) return;
+          t.messages = normalizeMessages(body, state.meId);
+          renderMessages(t);
+          renderThreads();
+        })
+        .catch(function () {});
+    }
     var overlay = $("#thread");
     overlay.classList.add("is-open");
     overlay.setAttribute("aria-hidden", "false");
@@ -802,6 +853,25 @@
   function sendMessage(text) {
     var t = state.threads.filter(function (x) { return x.id === state.activeThread; })[0];
     if (!t) return;
+    if (t.remoteId && state.auth) {
+      apiFetch("/messages/" + encodeURIComponent(t.remoteId), { method: "POST", body: { body: text } })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (m) {
+          if (!m) { toast("Could not send"); return; }
+          t.messages.push({
+            id: String(m.id || "u" + Date.now()),
+            author: "You",
+            mine: true,
+            text: String(m.body || text),
+            ts: m.createdAt || Date.now()
+          });
+          renderMessages(t);
+          renderThreads();
+          if (t.kind === "dm") notifyDm("You", text, t.id);
+        })
+        .catch(function () { toast("Could not send"); });
+      return;
+    }
     t.messages.push({ id: "u" + Date.now(), author: "You", mine: true, text: text, ts: Date.now() });
     saveStore({ threads: state.threads });
     renderMessages(t);
