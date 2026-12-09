@@ -1,4 +1,4 @@
-const CACHE = "ams-app-v6";
+const CACHE = "ams-app-v7";
 // Push server base URL, passed on the service worker script URL at registration.
 const PUSH_ENDPOINT = (() => {
   try {
@@ -22,7 +22,12 @@ const SHELL = [
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting())
+    caches.open(CACHE)
+      // cache: "reload" bypasses the HTTP cache. Without it a redeploy can be
+      // masked for up to max-age (10 min on Pages) because addAll reuses the
+      // browser's cached copy of each asset.
+      .then((cache) => cache.addAll(SHELL.map((u) => new Request(u, { cache: "reload" }))))
+      .then(() => self.skipWaiting())
   );
 });
 
