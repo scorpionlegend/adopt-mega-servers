@@ -435,6 +435,10 @@ body {
 }
 .row:last-child { border-bottom: 0; }
 .row:active { background: var(--card-2); }
+.row-sub { padding-left: 18px; }
+.row-sub .row-text strong { font-size: 13px; font-weight: 500; }
+.row-sub .row-text span { font-size: 11px; }
+.switch:disabled { opacity: .45; }
 .row-ico {
   display: grid;
   place-items: center;

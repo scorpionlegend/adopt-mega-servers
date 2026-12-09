@@ -10,6 +10,7 @@
     activeThread: null,
     threads: [],
     alerts: false,
+    prefs: { open: true, close: true, refresh: false, dm: true },
     installPrompt: null
   };
 
@@ -121,11 +122,51 @@
         return fetch(base + "/subscribe", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ subscription: sub.toJSON() })
+          body: JSON.stringify({ subscription: sub.toJSON(), prefs: state.prefs })
         });
       })
       .then(function (r) { return r.ok; })
       .catch(function () { return false; });
+  }
+
+  // Push the current category choices to the server without re-subscribing.
+  function syncPrefs() {
+    if (!PUSH_SERVER || !pushSupported()) return Promise.resolve(false);
+    var base = PUSH_SERVER.replace(/\/$/, "");
+    return navigator.serviceWorker.ready
+      .then(function (reg) { return reg.pushManager.getSubscription(); })
+      .then(function (sub) {
+        if (!sub) return false;
+        return fetch(base + "/prefs", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ endpoint: sub.endpoint, prefs: state.prefs })
+        }).then(function (r) { return r.ok; });
+      })
+      .catch(function () { return false; });
+  }
+
+  // Reflect the category choices in the UI; they are inert until alerts are on.
+  function renderPrefs() {
+    $$("[data-pref]").forEach(function (b) {
+      var k = b.getAttribute("data-pref");
+      b.setAttribute("aria-checked", state.prefs[k] ? "true" : "false");
+      b.disabled = !state.alerts;
+      b.setAttribute("aria-disabled", state.alerts ? "false" : "true");
+    });
+  }
+
+  function wirePrefs() {
+    $$("[data-pref]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        if (!state.alerts) { toast("Turn on Server alerts first"); return; }
+        var k = b.getAttribute("data-pref");
+        state.prefs[k] = !state.prefs[k];
+        saveStore({ prefs: state.prefs });
+        renderPrefs();
+        syncPrefs();
+      });
+    });
   }
 
   function unsubscribePush() {
@@ -615,16 +656,27 @@
       });
     }
     state.alerts = !!saved.alerts;
+    if (saved.prefs && typeof saved.prefs === "object") {
+      state.prefs = {
+        open: saved.prefs.open !== false,
+        close: saved.prefs.close !== false,
+        refresh: saved.prefs.refresh === true,
+        dm: saved.prefs.dm !== false
+      };
+    }
     if (state.alerts) {
       notifyPermission().then(function (perm) {
         if (perm !== "granted") {
           state.alerts = false;
           saveStore({ alerts: false });
           $("#alertSwitch").setAttribute("aria-checked", "false");
+          renderPrefs();
         }
       });
     }
     $("#alertSwitch").setAttribute("aria-checked", state.alerts ? "true" : "false");
+    renderPrefs();
+    wirePrefs();
     if (state.alerts) subscribePush();
 
     var nativeLn = nativeNotifications();

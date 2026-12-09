@@ -11,7 +11,8 @@
     "build:release": "cd android && gradlew.bat bundleRelease",
     "test:push": "node worker/test/push.test.mjs",
     "test:scheduled": "node worker/test/scheduled.test.mjs",
-    "test": "npm run test:push && npm run test:scheduled"
+    "test:prefs": "node worker/test/prefs.test.mjs",
+    "test": "npm run test:push && npm run test:scheduled && npm run test:prefs"
   },
   "dependencies": {
     "@capacitor/android": "^9.1.0",

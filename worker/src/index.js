@@ -44,14 +44,38 @@ async function fetchServers(env) {
     id: s.id,
     serverNumber: s.serverNumber,
     status: s.status,
+    link: s.robloxLink || null,
     host: s.host && s.host.name ? s.host.name : null
   }));
 }
 
-function statusMap(list) {
+function stateMap(list) {
   const out = {};
-  for (const s of list) out[s.id] = s.status;
+  for (const s of list) out[s.id] = { status: s.status, link: s.link || null };
   return out;
+}
+
+// Older records stored a bare status string; accept both shapes.
+function prevState(prev, id) {
+  const v = prev && prev[id];
+  if (!v) return null;
+  if (typeof v === "string") return { status: v, link: null };
+  return v;
+}
+
+// Categories a subscriber can opt into. Refresh is off by default because a
+// host re-linking a server is noisier than an open or close.
+const DEFAULT_PREFS = { open: true, close: true, refresh: false, dm: true };
+const CATEGORIES = Object.keys(DEFAULT_PREFS);
+
+function prefsOf(sub) {
+  const p = (sub && sub.prefs) || {};
+  return {
+    open: p.open !== false,
+    close: p.close !== false,
+    refresh: p.refresh === true,
+    dm: p.dm !== false
+  };
 }
 
 async function listSubscriptions(env) {
@@ -73,9 +97,14 @@ async function listSubscriptions(env) {
   return out;
 }
 
-async function broadcast(env, payload) {
-  const subs = await listSubscriptions(env);
-  if (!subs.length) return { sent: 0, pruned: 0, total: 0 };
+async function broadcast(env, payload, category) {
+  const all = await listSubscriptions(env);
+  const subs = category
+    ? all.filter(({ sub }) => prefsOf(sub)[category])
+    : all;
+  if (!subs.length) {
+    return { sent: 0, pruned: 0, total: all.length, matched: 0, errors: [] };
+  }
 
   const vapid = {
     subject: env.VAPID_SUBJECT,
@@ -107,7 +136,7 @@ async function broadcast(env, payload) {
     else if (r.value.sent) sent++;
     else if (r.value.error) errors.push(r.value.error);
   }
-  return { sent, pruned, total: subs.length, errors };
+  return { sent, pruned, total: all.length, matched: subs.length, errors };
 }
 
 export default {
@@ -146,8 +175,69 @@ export default {
       if (!sub || !sub.endpoint || !sub.keys || !sub.keys.p256dh || !sub.keys.auth) {
         return json({ error: "invalid subscription" }, 400);
       }
-      await env.SUBS.put(await subKey(sub.endpoint), JSON.stringify(sub));
-      return json({ ok: true });
+      const key = await subKey(sub.endpoint);
+      // Keep existing prefs when the caller does not send any, so a re-subscribe
+      // from the service worker does not silently reset the user's choices.
+      let prefs = DEFAULT_PREFS;
+      const existing = await env.SUBS.get(key);
+      if (existing) {
+        try {
+          prefs = prefsOf(JSON.parse(existing));
+        } catch {
+          prefs = DEFAULT_PREFS;
+        }
+      }
+      if (body.prefs && typeof body.prefs === "object") {
+        prefs = prefsOf({ prefs: body.prefs });
+      }
+      await env.SUBS.put(key, JSON.stringify({ ...sub, prefs }));
+      return json({ ok: true, prefs });
+    }
+
+    if (url.pathname === "/prefs" && request.method === "POST") {
+      let body;
+      try {
+        body = await request.json();
+      } catch {
+        return json({ error: "invalid json" }, 400);
+      }
+      if (!body || !body.endpoint) return json({ error: "endpoint required" }, 400);
+      const key = await subKey(body.endpoint);
+      const raw = await env.SUBS.get(key);
+      if (!raw) return json({ error: "not subscribed" }, 404);
+      let rec;
+      try {
+        rec = JSON.parse(raw);
+      } catch {
+        return json({ error: "corrupt record" }, 500);
+      }
+      rec.prefs = prefsOf({ prefs: body.prefs || {} });
+      await env.SUBS.put(key, JSON.stringify(rec));
+      return json({ ok: true, prefs: rec.prefs });
+    }
+
+    // Direct-message alerts. The app has no message backend yet, so this is the
+    // endpoint a real one would call when a message arrives for a subscriber.
+    if (url.pathname === "/notify-dm" && request.method === "POST") {
+      let body;
+      try {
+        body = await request.json();
+      } catch {
+        return json({ error: "invalid json" }, 400);
+      }
+      const from = String((body && body.from) || "a host").slice(0, 60);
+      const preview = String((body && body.preview) || "Sent you a message").slice(0, 140);
+      const result = await broadcast(
+        env,
+        {
+          title: `New message from ${from}`,
+          body: preview,
+          url: "./",
+          tag: "dm-" + String((body && body.threadId) || from)
+        },
+        "dm"
+      );
+      return json(result);
     }
 
     if (url.pathname === "/unsubscribe" && request.method === "POST") {
@@ -163,13 +253,34 @@ export default {
     }
 
     // Manual trigger, useful for testing a real push without waiting for cron.
+    // Pass {category} to exercise one category's preference filtering.
     if (url.pathname === "/test-push" && request.method === "POST") {
-      const result = await broadcast(env, {
-        title: "Adopt Mega test alert",
-        body: "Push is working — you will get alerts while the app is closed.",
-        url: "./"
-      });
-      return json(result);
+      let body = {};
+      try {
+        body = (await request.json()) || {};
+      } catch {
+        body = {};
+      }
+      const category = CATEGORIES.includes(body.category) ? body.category : null;
+      const titles = {
+        open: "Server 1 is online",
+        close: "Server 1 is offline",
+        refresh: "Server 1 refreshed",
+        dm: "New message from scorpionlegend"
+      };
+      const result = await broadcast(
+        env,
+        {
+          title: category ? titles[category] : "Adopt Mega test alert",
+          body: category
+            ? `Test of the "${category}" alert category.`
+            : "Push is working — you will get alerts while the app is closed.",
+          url: "./",
+          tag: category ? `test-${category}` : "ams-test"
+        },
+        category
+      );
+      return json({ ...result, category });
     }
 
     return json({ error: "not found" }, 404);
@@ -179,23 +290,42 @@ export default {
     ctx.waitUntil(
       (async () => {
         const list = await fetchServers(env);
-        const now = statusMap(list);
+        const now = stateMap(list);
         const prevRaw = await env.SUBS.get("state:statuses");
         const prev = prevRaw ? JSON.parse(prevRaw) : null;
 
         if (prev) {
           for (const s of list) {
-            const before = prev[s.id];
-            if (!before || before === s.status) continue;
-            const online = s.status === "ONLINE";
-            await broadcast(env, {
-              title: `Server ${s.serverNumber} is ${online ? "online" : "offline"}`,
-              body: online
-                ? `Hosted by ${s.host || "a host"} — tap to join.`
-                : "The host closed this server.",
-              url: "./",
-              tag: `server-${s.id}`
-            });
+            const before = prevState(prev, s.id);
+            if (!before) continue;
+            const wasOnline = before.status === "ONLINE";
+            const isOnline = s.status === "ONLINE";
+
+            if (wasOnline !== isOnline) {
+              await broadcast(
+                env,
+                {
+                  title: `Server ${s.serverNumber} is ${isOnline ? "online" : "offline"}`,
+                  body: isOnline
+                    ? `Hosted by ${s.host || "a host"} — tap to join.`
+                    : "The host closed this server.",
+                  url: "./",
+                  tag: `server-${s.id}`
+                },
+                isOnline ? "open" : "close"
+              );
+            } else if (before.link && s.link && before.link !== s.link) {
+              await broadcast(
+                env,
+                {
+                  title: `Server ${s.serverNumber} refreshed`,
+                  body: `New link from ${s.host || "a host"} — tap to join.`,
+                  url: "./",
+                  tag: `server-${s.id}`
+                },
+                "refresh"
+              );
+            }
           }
         }
 

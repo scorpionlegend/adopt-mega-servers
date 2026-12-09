@@ -129,6 +129,22 @@
             <div class="row-text"><strong>Server alerts</strong><span>Notify me when a server opens</span></div>
             <button class="switch" id="alertSwitch" role="switch" aria-checked="false" aria-label="Server alerts"><span></span></button>
           </div>
+          <div class="row row-sub">
+            <div class="row-text"><strong>Server opens</strong><span>When a host opens a server</span></div>
+            <button class="switch" data-pref="open" role="switch" aria-checked="true" aria-label="Notify when a server opens"><span></span></button>
+          </div>
+          <div class="row row-sub">
+            <div class="row-text"><strong>Server closes</strong><span>When a host closes a server</span></div>
+            <button class="switch" data-pref="close" role="switch" aria-checked="true" aria-label="Notify when a server closes"><span></span></button>
+          </div>
+          <div class="row row-sub">
+            <div class="row-text"><strong>Server refreshed</strong><span>When a host posts a new link</span></div>
+            <button class="switch" data-pref="refresh" role="switch" aria-checked="false" aria-label="Notify when a server is refreshed"><span></span></button>
+          </div>
+          <div class="row row-sub">
+            <div class="row-text"><strong>Direct messages</strong><span>When someone messages you</span></div>
+            <button class="switch" data-pref="dm" role="switch" aria-checked="true" aria-label="Notify on direct messages"><span></span></button>
+          </div>
           <button class="row row-btn" id="testNotifyBtn" type="button">
             <span class="row-ico"><svg class="ico"><use href="#i-bell"/></svg></span>
             <div class="row-text"><strong>Send test notification</strong><span>Check alerts reach this device</span></div>

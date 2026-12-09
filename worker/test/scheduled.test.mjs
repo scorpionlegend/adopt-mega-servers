@@ -102,7 +102,7 @@ check("dead subscription pruned", !kv.map.has("sub:dead"));
 check("live subscription kept", kv.map.has("sub:live"));
 
 const state = JSON.parse(await kv.get("state:statuses"));
-check("state updated to new statuses", state.s1 === "ONLINE" && state.s2 === "ONLINE");
+check("state updated to new statuses", state.s1.status === "ONLINE" && state.s2.status === "ONLINE");
 
 // Second run with identical statuses must not push again.
 pushes.length = 0;
