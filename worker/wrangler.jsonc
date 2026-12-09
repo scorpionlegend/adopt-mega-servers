@@ -18,7 +18,7 @@
     "VAPID_SUBJECT": "mailto:YOUR_CONTACT_EMAIL",
     "SOURCE_API": "https://adoptmegaservers.fans/api/servers",
     // Public half of the VAPID keypair. Safe to commit; the private half is a secret.
-    "VAPID_PUBLIC_KEY": "REPLACE_WITH_VAPID_PUBLIC_KEY"
+    "VAPID_PUBLIC_KEY": "BEhAwjQaOdifkWGixLvzm3g1ty-mMy7l8q4LhGm8ZDVHMTGyEh4Y5lO7y6qI1xNHOvdHYOxKfSkNPKYAIEQLzMU"
   },
 
   "triggers": {
