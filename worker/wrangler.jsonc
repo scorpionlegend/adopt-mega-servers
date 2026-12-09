@@ -1,0 +1,28 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "adopt-mega-push",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "observability": { "enabled": true },
+
+  "kv_namespaces": [
+    {
+      // Create with: npx wrangler kv namespace create SUBS
+      // then paste the returned id here.
+      "binding": "SUBS",
+      "id": "REPLACE_WITH_KV_NAMESPACE_ID"
+    }
+  ],
+
+  "vars": {
+    "VAPID_SUBJECT": "mailto:YOUR_CONTACT_EMAIL",
+    "SOURCE_API": "https://adoptmegaservers.fans/api/servers",
+    // Public half of the VAPID keypair. Safe to commit; the private half is a secret.
+    "VAPID_PUBLIC_KEY": "REPLACE_WITH_VAPID_PUBLIC_KEY"
+  },
+
+  "triggers": {
+    // Every 5 minutes. Cloudflare's minimum for cron triggers is 1 minute.
+    "crons": ["*/5 * * * *"]
+  }
+}

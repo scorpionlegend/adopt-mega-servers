@@ -1,4 +1,12 @@
-const CACHE = "ams-app-v3";
+const CACHE = "ams-app-v4";
+// Push server base URL, passed on the service worker script URL at registration.
+const PUSH_ENDPOINT = (() => {
+  try {
+    return new URL(self.location.href).searchParams.get("push") || "";
+  } catch (e) {
+    return "";
+  }
+})();
 const SHELL = [
   "./",
   "index.html",
@@ -28,13 +36,62 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
+  const target = (event.notification.data && event.notification.data.url) || "./";
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
       for (const client of list) {
         if ("focus" in client) return client.focus();
       }
-      return self.clients.openWindow("./");
+      return self.clients.openWindow(target);
     })
+  );
+});
+
+// Push arrives from the server even when no page is open.
+self.addEventListener("push", (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch (e) {
+    data = { body: event.data ? event.data.text() : "" };
+  }
+  const title = data.title || "Adopt Mega";
+  const options = {
+    body: data.body || "",
+    icon: "icons/icon-192.png",
+    badge: "icons/icon-192.png",
+    tag: data.tag || "ams-push",
+    renotify: true,
+    data: { url: data.url || "./" }
+  };
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+// The push service can rotate an endpoint; re-subscribe and tell the server.
+self.addEventListener("pushsubscriptionchange", (event) => {
+  event.waitUntil(
+    (async () => {
+      const old = event.oldSubscription;
+      const appServerKey = old && old.options && old.options.applicationServerKey;
+      const sub = await self.registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: appServerKey
+      });
+      const endpoint = (PUSH_ENDPOINT || "").replace(/\/$/, "");
+      if (!endpoint) return;
+      await fetch(endpoint + "/subscribe", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ subscription: sub.toJSON() })
+      });
+      if (old && old.endpoint) {
+        await fetch(endpoint + "/unsubscribe", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ endpoint: old.endpoint })
+        }).catch(() => {});
+      }
+    })()
   );
 });
 

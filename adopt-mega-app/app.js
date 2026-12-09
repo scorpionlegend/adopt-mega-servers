@@ -82,6 +82,71 @@
 
   var notifySeq = 0;
 
+  // Base URL of the push Worker. Empty means push is not configured yet and the
+  // app falls back to in-page alerts only. Set this after deploying the Worker.
+  var PUSH_SERVER = (typeof window !== "undefined" && window.AMS_PUSH_SERVER) || "";
+
+  function pushSupported() {
+    return !nativeNotifications() &&
+      "serviceWorker" in navigator &&
+      "PushManager" in window &&
+      "Notification" in window;
+  }
+
+  function b64uToBytes(s) {
+    var pad = s.length % 4 ? "=".repeat(4 - (s.length % 4)) : "";
+    var bin = atob(s.replace(/-/g, "+").replace(/_/g, "/") + pad);
+    var out = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
+  function subscribePush() {
+    if (!PUSH_SERVER || !pushSupported()) return Promise.resolve(false);
+    var base = PUSH_SERVER.replace(/\/$/, "");
+    return fetch(base + "/vapid-public-key")
+      .then(function (r) { if (!r.ok) throw new Error("key"); return r.json(); })
+      .then(function (j) {
+        return navigator.serviceWorker.ready.then(function (reg) {
+          return reg.pushManager.getSubscription().then(function (existing) {
+            if (existing) return existing;
+            return reg.pushManager.subscribe({
+              userVisibleOnly: true,
+              applicationServerKey: b64uToBytes(j.key)
+            });
+          });
+        });
+      })
+      .then(function (sub) {
+        return fetch(base + "/subscribe", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ subscription: sub.toJSON() })
+        });
+      })
+      .then(function (r) { return r.ok; })
+      .catch(function () { return false; });
+  }
+
+  function unsubscribePush() {
+    if (!pushSupported()) return Promise.resolve(false);
+    return navigator.serviceWorker.ready
+      .then(function (reg) { return reg.pushManager.getSubscription(); })
+      .then(function (sub) {
+        if (!sub) return false;
+        var endpoint = sub.endpoint;
+        return sub.unsubscribe().then(function () {
+          if (!PUSH_SERVER) return true;
+          return fetch(PUSH_SERVER.replace(/\/$/, "") + "/unsubscribe", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ endpoint: endpoint })
+          }).then(function () { return true; }).catch(function () { return true; });
+        });
+      })
+      .catch(function () { return false; });
+  }
+
   function showNotification(title, body, tag) {
     var ln = nativeNotifications();
     if (ln) {
@@ -560,6 +625,7 @@
       });
     }
     $("#alertSwitch").setAttribute("aria-checked", state.alerts ? "true" : "false");
+    if (state.alerts) subscribePush();
 
     var nativeLn = nativeNotifications();
     if (nativeLn && nativeLn.createChannel) {
@@ -626,6 +692,7 @@
       }
       if (state.alerts) {
         set(false);
+        unsubscribePush();
         toast("Server alerts off");
         return;
       }
@@ -639,6 +706,7 @@
           set(true);
           toast("Server alerts on");
           showNotification("Alerts are on", "You'll be notified when a server opens or closes.", "ams-welcome");
+          subscribePush();
         } else {
           set(false);
           toast("Notifications blocked — allow them in browser settings");
@@ -687,7 +755,8 @@
           .catch(function () {});
       }
     } else if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0) {
-      navigator.serviceWorker.register("sw.js").catch(function () {});
+      var swUrl = "sw.js" + (PUSH_SERVER ? "?push=" + encodeURIComponent(PUSH_SERVER) : "");
+      navigator.serviceWorker.register(swUrl).catch(function () {});
     }
   }
 

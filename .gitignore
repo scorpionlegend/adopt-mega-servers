@@ -25,3 +25,7 @@ xcuserdata/
 
 *.log
 .DS_Store
+
+# Wrangler local secrets
+worker/.dev.vars
+.wrangler/
