@@ -86,7 +86,7 @@
           </button>
         </header>
 
-        <p class="notice">Preview build — messages are stored on this device only.</p>
+        <p class="notice" id="msgNotice">Sign in to see your website messages.</p>
 
         <div class="search">
           <svg class="ico"><use href="#i-search"/></svg>
@@ -110,10 +110,10 @@
         <div class="profile-card">
           <div class="avatar avatar-lg"><svg class="ico"><use href="#i-user"/></svg></div>
           <div class="profile-text">
-            <strong>Guest</strong>
-            <span>Not signed in</span>
+            <strong id="profileName">Guest</strong>
+            <span id="profileSub">Not signed in</span>
           </div>
-          <a class="btn btn-primary btn-sm" href="https://adoptmegaservers.fans/login" target="_blank" rel="noopener">Sign in</a>
+          <button class="btn btn-primary btn-sm" id="profileBtn" type="button">Sign in</button>
         </div>
 
         <div class="stat-row">
@@ -214,6 +214,29 @@
         <button class="send-btn" type="submit" aria-label="Send">
           <svg class="ico"><use href="#i-send"/></svg>
         </button>
+      </form>
+    </section>
+
+    <!-- LOGIN OVERLAY -->
+    <section class="thread" id="login" aria-hidden="true">
+      <header class="thread-head">
+        <button class="icon-btn" id="loginClose" aria-label="Close" type="button">
+          <svg class="ico"><use href="#i-back"/></svg>
+        </button>
+        <div class="thread-title">
+          <strong>Sign in</strong>
+          <span>Use your adoptmegaservers.fans account</span>
+        </div>
+      </header>
+      <form class="thread-body login-body" id="loginForm">
+        <label class="field"><span>Email</span>
+          <input id="loginEmail" type="email" autocomplete="username" placeholder="your@email.com" required />
+        </label>
+        <label class="field"><span>Password</span>
+          <input id="loginPass" type="password" autocomplete="current-password" placeholder="Your password" required />
+        </label>
+        <p class="login-err" id="loginErr" role="alert"></p>
+        <button class="btn btn-primary login-submit" type="submit" id="loginSubmit">Sign in</button>
       </form>
     </section>
 

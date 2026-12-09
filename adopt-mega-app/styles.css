@@ -681,3 +681,15 @@ body {
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
+
+.login-body { display: flex; flex-direction: column; gap: 14px; padding: 20px 18px; }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field span { font-size: 13px; font-weight: 600; color: var(--muted); }
+.field input {
+  width: 100%; padding: 12px 14px; border-radius: 12px;
+  border: 1px solid var(--card-2); background: var(--card);
+  color: inherit; font-size: 15px;
+}
+.field input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.login-err { min-height: 18px; margin: 0; font-size: 13px; color: #ff6b6b; }
+.login-submit { width: 100%; }

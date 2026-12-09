@@ -11,6 +11,7 @@
     threads: [],
     alerts: false,
     prefs: { open: true, close: true, refresh: false, dm: true },
+    auth: null,
     installPrompt: null
   };
 
@@ -165,6 +166,155 @@
             exclude: sub ? sub.endpoint : null
           })
         }).then(function (r) { return r.ok; });
+      })
+      .catch(function () { return false; });
+  }
+
+  /* ---------------- website account ---------------- */
+  function apiBase() {
+    return (PUSH_SERVER || "").replace(/\/$/, "");
+  }
+
+  function apiFetch(path, opts) {
+    var o = opts || {};
+    var headers = o.headers || {};
+    if (state.auth && state.auth.token) headers.Authorization = "Bearer " + state.auth.token;
+    if (o.body) headers["Content-Type"] = "application/json";
+    return fetch(apiBase() + path, {
+      method: o.method || "GET",
+      headers: headers,
+      body: o.body ? JSON.stringify(o.body) : undefined
+    });
+  }
+
+  function renderAuth() {
+    var name = $("#profileName");
+    var sub = $("#profileSub");
+    var btn = $("#profileBtn");
+    if (!name || !sub || !btn) return;
+    if (state.auth && state.auth.email) {
+      name.textContent = state.auth.email.split("@")[0];
+      sub.textContent = state.auth.email;
+      btn.textContent = "Sign out";
+      btn.setAttribute("data-action", "logout");
+    } else {
+      name.textContent = "Guest";
+      sub.textContent = "Not signed in";
+      btn.textContent = "Sign in";
+      btn.setAttribute("data-action", "login");
+    }
+    var notice = $("#msgNotice");
+    if (notice) {
+      notice.textContent = state.auth
+        ? "Showing your messages from adoptmegaservers.fans."
+        : "Sign in to see your website messages.";
+    }
+  }
+
+  function openLogin() {
+    var el = $("#login");
+    if (!el) return;
+    $("#loginErr").textContent = "";
+    el.classList.add("is-open");
+    el.setAttribute("aria-hidden", "false");
+    setTimeout(function () { $("#loginEmail").focus(); }, 260);
+  }
+
+  function closeLogin() {
+    var el = $("#login");
+    if (!el) return;
+    el.classList.remove("is-open");
+    el.setAttribute("aria-hidden", "true");
+  }
+
+  function login(email, password) {
+    if (!apiBase()) return Promise.resolve({ ok: false, error: "Push server not configured" });
+    return fetch(apiBase() + "/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: email, password: password })
+    })
+      .then(function (r) {
+        return r.json().then(function (b) { return { ok: r.ok, status: r.status, body: b }; });
+      })
+      .then(function (out) {
+        if (!out.ok || !out.body.token) {
+          return { ok: false, error: out.status === 401 ? "Wrong email or password" : "Sign in failed" };
+        }
+        state.auth = { token: out.body.token, email: out.body.email };
+        saveStore({ auth: state.auth });
+        renderAuth();
+        return loadMessages().then(function () { return { ok: true }; });
+      })
+      .catch(function () { return { ok: false, error: "Could not reach the server" }; });
+  }
+
+  function logout() {
+    var token = state.auth && state.auth.token;
+    state.auth = null;
+    saveStore({ auth: null });
+    state.threads = seedThreads();
+    renderAuth();
+    renderThreads();
+    if (!token || !apiBase()) return Promise.resolve();
+    return fetch(apiBase() + "/logout", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+      body: "{}"
+    }).catch(function () {});
+  }
+
+  // The website's message payload is normalised into the thread shape the UI uses.
+  function normalizeThreads(payload) {
+    var list = Array.isArray(payload)
+      ? payload
+      : (payload && (payload.threads || payload.conversations || payload.messages || payload.data)) || [];
+    if (!Array.isArray(list)) list = [];
+    return list.map(function (t, i) {
+      var id = String(t.id || t.threadId || t.conversationId || "site-" + i);
+      var other = t.otherUser || t.participant || t.user || t.recipient || null;
+      var name = t.name || t.title || (other && (other.username || other.name)) || t.username || "Conversation";
+      var msgs = t.messages || t.items || [];
+      if (!Array.isArray(msgs)) msgs = [];
+      return {
+        id: "site-" + id,
+        kind: t.kind === "channel" || t.isChannel ? "channel" : "dm",
+        name: String(name),
+        sub: t.kind === "channel" || t.isChannel ? "Channel" : "Direct message",
+        unread: Number(t.unreadCount || t.unread || 0) || 0,
+        messages: msgs.map(function (m, j) {
+          var author = m.author || m.sender || m.from || {};
+          var authorName = typeof author === "string" ? author : (author.username || author.name || "Them");
+          return {
+            id: String(m.id || id + "-" + j),
+            author: authorName,
+            mine: !!(m.mine || m.isMine || (state.auth && authorName === state.auth.email)),
+            text: String(m.text || m.body || m.content || ""),
+            ts: m.createdAt || m.ts || m.timestamp || Date.now()
+          };
+        })
+      };
+    });
+  }
+
+  function loadMessages() {
+    if (!state.auth || !apiBase()) return Promise.resolve(false);
+    return apiFetch("/messages")
+      .then(function (r) {
+        if (r.status === 401) {
+          state.auth = null;
+          saveStore({ auth: null });
+          renderAuth();
+          return false;
+        }
+        return r.json().then(function (body) {
+          var threads = normalizeThreads(body);
+          if (threads.length) {
+            state.threads = threads;
+            renderThreads();
+          }
+          return true;
+        });
       })
       .catch(function () { return false; });
   }
@@ -484,6 +634,16 @@
   function renderThreads() {
     var wrap = $("#threadList");
     var q = state.msgQuery.trim().toLowerCase();
+    if (!state.auth) {
+      wrap.innerHTML = "";
+      var prompt = document.createElement("button");
+      prompt.type = "button";
+      prompt.className = "row row-btn";
+      prompt.innerHTML = "<div class=\"row-text\"><strong>Sign in to see your messages</strong><span>Use your adoptmegaservers.fans account</span></div>";
+      prompt.addEventListener("click", openLogin);
+      wrap.appendChild(prompt);
+      return;
+    }
     var channels = state.threads.filter(function (t) { return t.kind === "channel"; });
     var dms = state.threads.filter(function (t) { return t.kind === "dm"; });
 
@@ -680,6 +840,7 @@
       });
     }
     state.alerts = !!saved.alerts;
+    if (saved.auth && saved.auth.token) state.auth = saved.auth;
     if (saved.prefs && typeof saved.prefs === "object") {
       state.prefs = {
         open: saved.prefs.open !== false,
@@ -701,6 +862,8 @@
     $("#alertSwitch").setAttribute("aria-checked", state.alerts ? "true" : "false");
     renderPrefs();
     wirePrefs();
+    renderAuth();
+    if (state.auth) loadMessages();
     if (state.alerts) subscribePush();
 
     var nativeLn = nativeNotifications();
@@ -791,8 +954,31 @@
       });
     });
 
-    $("#testNotifyBtn").addEventListener("click", function () {
-      if (!canNotify()) {
+    $("#profileBtn").addEventListener("click", function () {
+      if (state.auth) logout().then(function () { toast("Signed out"); });
+      else openLogin();
+    });
+    $("#loginClose").addEventListener("click", closeLogin);
+    $("#loginForm").addEventListener("submit", function (e) {
+      e.preventDefault();
+      var email = $("#loginEmail").value.trim();
+      var pass = $("#loginPass").value;
+      var err = $("#loginErr");
+      var btn = $("#loginSubmit");
+      err.textContent = "";
+      btn.disabled = true;
+      btn.textContent = "Signing in…";
+      login(email, pass).then(function (out) {
+        btn.disabled = false;
+        btn.textContent = "Sign in";
+        if (!out.ok) { err.textContent = out.error || "Sign in failed"; return; }
+        $("#loginPass").value = "";
+        closeLogin();
+        toast("Signed in as " + state.auth.email);
+      });
+    });
+
+    $("#testNotifyBtn").addEventListener("click", function () {      if (!canNotify()) {
         toast("This browser can't show notifications");
         return;
       }

@@ -16,9 +16,63 @@ import { sendPush, b64uEncode } from "./webpush.js";
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization",
   "Access-Control-Max-Age": "86400"
 };
+
+// The website's own API refuses cross-origin calls, so the app signs in through
+// this worker and the worker replays the site's session cookie server-side.
+const SITE = "https://adoptmegaservers.fans";
+
+function cookiePairs(res) {
+  const raw = res.headers.get("set-cookie") || "";
+  return raw
+    .split(/,(?=[^;]+=)/)
+    .map((c) => c.split(";")[0].trim())
+    .filter(Boolean)
+    .join("; ");
+}
+
+async function siteLogin(email, password) {
+  const csrfRes = await fetch(SITE + "/api/auth/csrf", { headers: { Accept: "application/json" } });
+  if (!csrfRes.ok) return { ok: false, status: 502 };
+  const csrfCookie = cookiePairs(csrfRes);
+  const { csrfToken } = await csrfRes.json();
+  const form = new URLSearchParams({
+    csrfToken,
+    email,
+    password,
+    callbackUrl: SITE + "/",
+    json: "true"
+  });
+  const res = await fetch(SITE + "/api/auth/callback/credentials", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/x-www-form-urlencoded",
+      Cookie: csrfCookie,
+      Accept: "application/json"
+    },
+    body: form.toString(),
+    redirect: "manual"
+  });
+  const cookie = [csrfCookie, cookiePairs(res)].filter(Boolean).join("; ");
+  const failed = /error=CredentialsSignin/.test(res.headers.get("location") || "");
+  if (failed || !/session-token/.test(cookie)) return { ok: false, status: 401 };
+  return { ok: true, cookie };
+}
+
+async function sessionOf(env, request, url) {
+  const auth = request.headers.get("Authorization") || "";
+  const token = auth.replace(/^Bearer\s+/i, "") || url.searchParams.get("token") || "";
+  if (!token) return null;
+  const rec = await env.SUBS.get("sess:" + token);
+  if (!rec) return null;
+  try {
+    return { token, ...JSON.parse(rec) };
+  } catch {
+    return null;
+  }
+}
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -163,6 +217,56 @@ export default {
       } catch (e) {
         return json({ error: String(e.message || e) }, 502);
       }
+    }
+
+    if (url.pathname === "/login" && request.method === "POST") {
+      let body;
+      try {
+        body = await request.json();
+      } catch {
+        return json({ error: "invalid json" }, 400);
+      }
+      const email = String((body && body.email) || "").trim();
+      const password = String((body && body.password) || "");
+      if (!email || !password) return json({ error: "email and password required" }, 400);
+      const out = await siteLogin(email, password);
+      if (!out.ok) return json({ error: "invalid credentials" }, out.status);
+      const token = b64uEncode(crypto.getRandomValues(new Uint8Array(24)));
+      await env.SUBS.put(
+        "sess:" + token,
+        JSON.stringify({ cookie: out.cookie, email, createdAt: Date.now() })
+      );
+      return json({ ok: true, token, email });
+    }
+
+    if (url.pathname === "/logout" && request.method === "POST") {
+      const sess = await sessionOf(env, request, url);
+      if (sess) await env.SUBS.delete("sess:" + sess.token);
+      return json({ ok: true });
+    }
+
+    if (url.pathname === "/session" && request.method === "GET") {
+      const sess = await sessionOf(env, request, url);
+      return sess ? json({ ok: true, email: sess.email }) : json({ error: "unauthorized" }, 401);
+    }
+
+    // Read-through proxy for the website's message system.
+    if (url.pathname.startsWith("/messages")) {
+      const sess = await sessionOf(env, request, url);
+      if (!sess) return json({ error: "unauthorized" }, 401);
+      const rest = url.pathname.slice("/messages".length) || "";
+      const target = SITE + "/api/messages" + rest + (url.search ? url.search.replace(/[?&]token=[^&]*/, "") : "");
+      const init = { method: request.method, headers: { Cookie: sess.cookie, Accept: "application/json" } };
+      if (request.method === "POST") {
+        init.headers["Content-Type"] = "application/json";
+        init.body = await request.text();
+      }
+      const res = await fetch(target, init);
+      const text = await res.text();
+      return new Response(text, {
+        status: res.status,
+        headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...CORS }
+      });
     }
 
     if (url.pathname === "/subscribe" && request.method === "POST") {
