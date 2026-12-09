@@ -1,4 +1,4 @@
-const CACHE = "ams-app-v9";
+const CACHE = "ams-app-v10";
 // Push server base URL, passed on the service worker script URL at registration.
 const PUSH_ENDPOINT = (() => {
   try {

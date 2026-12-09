@@ -70,6 +70,21 @@
     return !!nativeNotifications() || "Notification" in window;
   }
 
+  function isStandalone() {
+    return (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) ||
+      navigator.standalone === true;
+  }
+
+  // Explain why permission was refused instead of blaming browser settings.
+  function notifyBlockedMessage() {
+    var ios = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    if (ios && !isStandalone()) {
+      return "On iPhone, add this app to your Home Screen first, then turn alerts on";
+    }
+    return "Notifications are blocked for this site — allow them in browser settings, then reload";
+  }
+
   function notifyPermission() {
     var ln = nativeNotifications();
     if (ln) {
@@ -1010,6 +1025,10 @@
         toast("This browser can't show notifications");
         return;
       }
+      if (!nativeNotifications() && !window.isSecureContext) {
+        toast("Alerts need HTTPS — open the https:// address");
+        return;
+      }
       var ask = notifyPermission();
       ask.then(function (perm) {
         if (perm === "granted") {
@@ -1019,7 +1038,7 @@
           subscribePush();
         } else {
           set(false);
-          toast("Notifications blocked — allow them in browser settings");
+          toast(notifyBlockedMessage());
         }
       });
     });
