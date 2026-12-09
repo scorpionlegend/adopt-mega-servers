@@ -7,8 +7,8 @@
 
   "kv_namespaces": [
     {
-      // Create with: npx wrangler kv namespace create SUBS
-      // then paste the returned id here.
+      // Namespace SUBS, created in the dashboard under Storage & Databases -> Workers KV.
+      // The binding name is what the Worker reads as env.SUBS.
       "binding": "SUBS",
       "id": "28308a0021704ebc84247e36a996a91d"
     }
