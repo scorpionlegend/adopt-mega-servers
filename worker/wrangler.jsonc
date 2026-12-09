@@ -10,7 +10,7 @@
       // Create with: npx wrangler kv namespace create SUBS
       // then paste the returned id here.
       "binding": "SUBS",
-      "id": "REPLACE_WITH_KV_NAMESPACE_ID"
+      "id": "28308a0021704ebc84247e36a996a91d"
     }
   ],
 
