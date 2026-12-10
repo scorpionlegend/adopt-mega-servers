@@ -11,7 +11,7 @@ and the App Store from one codebase.
 | Path | What it is |
 |---|---|
 | `src/` | The app itself — React 19 + TypeScript, built by Vite. **Single source of truth.** |
-| `public/` | Static files copied verbatim into the build: icons, `data/servers.json`, `manifest.webmanifest`, `sw.js` |
+| `public/` | Static files copied verbatim into the build: icons, `manifest.webmanifest`, `sw.js` |
 | `index.html` | Vite entry point and the SVG icon sprite |
 | `vite.config.ts` | Build config; `outDir` is `adopt-mega-app/`, which is Capacitor's `webDir` |
 | `adopt-mega-app/` | **Build output** (gitignored). Regenerate with `npm run build`. |
@@ -93,8 +93,9 @@ credentials; that is not built.
   site or to other users.
 - **Account** shows a Guest profile with a link to sign in on the website. There are no
   in-app accounts yet.
-- **Server data** is a snapshot in `adopt-mega-app/data/servers.json`; the live API does not
-  allow cross-origin reads from the browser.
+- **Server data** is fetched live from `adoptmegaservers.fans` through the push Worker's
+  `/servers` route. There is no bundled snapshot; if the Worker is unreachable the Servers
+  tab shows `Offline` rather than stale data.
 
 ## Before submitting to the stores
 

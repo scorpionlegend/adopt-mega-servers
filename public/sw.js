@@ -1,4 +1,4 @@
-const CACHE = "ams-app-v37";
+const CACHE = "ams-app-v38";
 // Push server base URL, passed on the service worker script URL at registration.
 const PUSH_ENDPOINT = (() => {
   try {
@@ -106,19 +106,6 @@ self.addEventListener("fetch", (event) => {
           return res;
         })
         .catch(() => caches.match(req).then((hit) => hit || caches.match("index.html")))
-    );
-    return;
-  }
-
-  if (url.pathname.endsWith("/data/servers.json")) {
-    event.respondWith(
-      fetch(req)
-        .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE).then((cache) => cache.put(req, copy));
-          return res;
-        })
-        .catch(() => caches.match(req))
     );
     return;
   }

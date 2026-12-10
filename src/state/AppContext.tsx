@@ -227,25 +227,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const loadServers = useCallback(async () => {
     setServersBusy(true);
-    let live = false;
     try {
-      let data: ServersPayload | null = null;
-      if (apiBase()) {
-        try {
-          const lr = await fetch(apiBase() + "/servers", { cache: "no-store" });
-          if (lr.ok) {
-            data = (await lr.json()) as ServersPayload;
-            live = true;
-          }
-        } catch {
-          // fall through to the bundled snapshot
-        }
-      }
-      if (!data) {
-        const r = await fetch("data/servers.json", { cache: "no-store" });
-        if (!r.ok) throw new Error("bad status");
-        data = (await r.json()) as ServersPayload;
-      }
+      if (!apiBase()) throw new Error("no push server");
+      const lr = await fetch(apiBase() + "/servers", { cache: "no-store" });
+      if (!lr.ok) throw new Error("bad status");
+      const data = (await lr.json()) as ServersPayload;
       const next = (data.servers || [])
         .slice()
         .sort((a, b) => a.serverNumber - b.serverNumber);
@@ -259,7 +245,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (data.fetchedAt) {
         const d = new Date(data.fetchedAt);
         setSnapshotNote(
-          (live ? "Live from adoptmegaservers.fans · " : "Server list snapshot from adoptmegaservers.fans · ") +
+          "Live from adoptmegaservers.fans · " +
             d.toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" }),
         );
       }

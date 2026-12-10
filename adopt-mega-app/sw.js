@@ -1,4 +1,4 @@
-const CACHE = "ams-app-v37";
+const CACHE = "ams-app-v38";
 // Push server base URL, passed on the service worker script URL at registration.
 const PUSH_ENDPOINT = (() => {
   try {
@@ -9,7 +9,7 @@ const PUSH_ENDPOINT = (() => {
 })();
 // Replaced at build time with the real emitted filenames. Bundle names are
 // content-hashed, so this list cannot be written by hand.
-const SHELL = ["./","CNAME","assets/icon.png","assets/index-BrwrvUeo.css","assets/index-D7H5m77_.js","assets/logo.png","data/servers.json","icons/apple-touch-icon.png","icons/icon-192.png","icons/icon-512.png","icons/icon-maskable-512.png","icons/logo-heart-paw.png","index.html","manifest.webmanifest"];
+const SHELL = ["./","CNAME","assets/icon.png","assets/index-BrwrvUeo.css","assets/index-hHBW1nEz.js","assets/logo.png","icons/apple-touch-icon.png","icons/icon-192.png","icons/icon-512.png","icons/icon-maskable-512.png","icons/logo-heart-paw.png","index.html","manifest.webmanifest"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -106,19 +106,6 @@ self.addEventListener("fetch", (event) => {
           return res;
         })
         .catch(() => caches.match(req).then((hit) => hit || caches.match("index.html")))
-    );
-    return;
-  }
-
-  if (url.pathname.endsWith("/data/servers.json")) {
-    event.respondWith(
-      fetch(req)
-        .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE).then((cache) => cache.put(req, copy));
-          return res;
-        })
-        .catch(() => caches.match(req))
     );
     return;
   }
