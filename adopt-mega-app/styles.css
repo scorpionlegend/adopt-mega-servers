@@ -689,6 +689,37 @@ body {
 }
 .post-meta { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 11px; }
 .post-meta strong { color: var(--text); font-weight: 600; }
+
+.post-form { display: flex; flex-direction: column; gap: 14px; padding: 16px 16px 24px; }
+.post-field { display: flex; flex-direction: column; gap: 6px; }
+.post-field > span { color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.post-field input,
+.post-field textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  resize: vertical;
+}
+.post-field input:focus,
+.post-field textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.post-error { margin: 0; color: #ff6b6b; font-size: 12px; }
+.post-submit {
+  padding: 12px 16px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--accent);
+  color: #0e0e10;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.post-submit:disabled { opacity: .55; cursor: default; }
 .post-replies { margin-left: auto; }
 .msg { display: flex; gap: 9px; max-width: 88%; }
 .msg .avatar { width: 32px; height: 32px; border-radius: 10px; font-size: 12px; }

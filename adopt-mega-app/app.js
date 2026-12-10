@@ -861,6 +861,20 @@
     return row;
   }
 
+  function loadForumPosts(t) {
+    if (!t || !t.remoteId || !state.auth) return;
+    var id = t.id;
+    apiFetch("/forums/" + encodeURIComponent(t.remoteId.replace(/^g-/, "")) + "/posts")
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (body) {
+        if (!body || state.activeThread !== id) return;
+        t.messages = normalizePosts(body);
+        renderMessages(t);
+        renderThreads();
+      })
+      .catch(function () {});
+  }
+
   function openThread(id) {
     var t = state.threads.filter(function (x) { return x.id === id; })[0];
     if (!t) return;
@@ -882,18 +896,20 @@
       : "";
     if (t.kind !== "channel") av.textContent = initials(t.name);
 
+    var np = $("#newPostBtn");
+    if (np) np.hidden = t.chanKind !== "FORUM";
+    var comp = $("#composer");
+    if (comp) comp.hidden = t.chanKind === "FORUM";
+
     renderMessages(t);
-    if (t.remoteId && state.auth) {
-      var path = t.chanKind === "FORUM"
-        ? "/forums/" + encodeURIComponent(t.remoteId.replace(/^g-/, "")) + "/posts"
-        : "/messages/" + encodeURIComponent(t.remoteId);
-      apiFetch(path)
+    if (t.chanKind === "FORUM") {
+      loadForumPosts(t);
+    } else if (t.remoteId && state.auth) {
+      apiFetch("/messages/" + encodeURIComponent(t.remoteId))
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (body) {
           if (!body || state.activeThread !== id) return;
-          t.messages = t.chanKind === "FORUM"
-            ? normalizePosts(body)
-            : normalizeMessages(body, state.meId);
+          t.messages = normalizeMessages(body, state.meId);
           renderMessages(t);
           renderThreads();
         })
@@ -1043,6 +1059,67 @@
       })
       .catch(function () {
         if (btn) btn.disabled = false;
+      });
+  }
+
+  function openNewPost() {
+    var t = state.threads.filter(function (x) { return x.id === state.activeThread; })[0];
+    if (!t || !t.remoteId || t.chanKind !== "FORUM") return;
+    $("#newPostTitle").textContent = "New post";
+    $("#newPostSub").textContent = t.name;
+    $("#newPostTitleInput").value = "";
+    $("#newPostBodyInput").value = "";
+    $("#newPostTagsInput").value = "";
+    var err = $("#newPostError");
+    err.hidden = true;
+    err.textContent = "";
+    var ov = $("#newpost");
+    ov.classList.add("is-open");
+    ov.setAttribute("aria-hidden", "false");
+    setTimeout(function () { $("#newPostTitleInput").focus(); }, 280);
+  }
+
+  function closeNewPost() {
+    var ov = $("#newpost");
+    ov.classList.remove("is-open");
+    ov.setAttribute("aria-hidden", "true");
+  }
+
+  function submitNewPost() {
+    var t = state.threads.filter(function (x) { return x.id === state.activeThread; })[0];
+    if (!t || !t.remoteId || !state.auth) return;
+    var gid = t.remoteId.replace(/^g-/, "");
+    var title = $("#newPostTitleInput").value.trim();
+    var text = $("#newPostBodyInput").value.trim();
+    var tags = $("#newPostTagsInput").value.split(",").map(function (s) { return s.trim(); }).filter(Boolean);
+    var err = $("#newPostError");
+    var btn = $("#newPostSubmit");
+    if (!title) {
+      err.textContent = "A title is required.";
+      err.hidden = false;
+      return;
+    }
+    err.hidden = true;
+    btn.disabled = true;
+    apiFetch("/forums/" + encodeURIComponent(gid) + "/posts", {
+      method: "POST",
+      body: { title: title, body: text, tags: tags }
+    })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (saved) {
+        btn.disabled = false;
+        if (!saved) {
+          err.textContent = "Could not publish. Try again.";
+          err.hidden = false;
+          return;
+        }
+        closeNewPost();
+        loadForumPosts(t);
+      })
+      .catch(function () {
+        btn.disabled = false;
+        err.textContent = "Could not publish. Check your connection.";
+        err.hidden = false;
       });
   }
 
@@ -1715,6 +1792,12 @@
 
     $("#threadBack").addEventListener("click", closeThread);
     $("#postBack").addEventListener("click", closePost);
+    $("#newPostBtn").addEventListener("click", openNewPost);
+    $("#newPostBack").addEventListener("click", closeNewPost);
+    $("#newPostForm").addEventListener("submit", function (e) {
+      e.preventDefault();
+      submitNewPost();
+    });
     $("#postComposer").addEventListener("submit", function (e) {
       e.preventDefault();
       var input = $("#postInput");

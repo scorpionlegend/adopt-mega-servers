@@ -216,6 +216,9 @@
           <span id="threadSub">Channel</span>
         </div>
         <div class="avatar avatar-sm" id="threadAvatar"><svg class="ico"><use href="#i-hash"/></svg></div>
+        <button class="icon-btn" id="newPostBtn" aria-label="New post" type="button" hidden>
+          <svg class="ico"><use href="#i-plus"/></svg>
+        </button>
       </header>
       <span class="thread-updated" id="threadUpdated" hidden></span>
       <div class="thread-scroll" id="threadScroll">
@@ -254,6 +257,38 @@
           <svg class="ico"><use href="#i-send"/></svg>
         </button>
       </form>
+    </section>
+
+    <!-- NEW POST OVERLAY -->
+    <section class="thread" id="newpost" aria-hidden="true">
+      <header class="thread-head">
+        <button class="icon-btn" id="newPostBack" aria-label="Back" type="button">
+          <svg class="ico"><use href="#i-back"/></svg>
+        </button>
+        <div class="thread-title">
+          <strong id="newPostTitle">New post</strong>
+          <span id="newPostSub">Forum</span>
+        </div>
+        <div class="avatar avatar-sm hash"><svg class="ico"><use href="#i-forum"/></svg></div>
+      </header>
+      <div class="thread-scroll" id="newPostScroll">
+        <form class="post-form" id="newPostForm">
+          <label class="post-field">
+            <span>Title</span>
+            <input id="newPostTitleInput" type="text" maxlength="120" placeholder="What is your post about?" autocomplete="off" />
+          </label>
+          <label class="post-field">
+            <span>Body</span>
+            <textarea id="newPostBodyInput" rows="6" maxlength="2000" placeholder="Add the details"></textarea>
+          </label>
+          <label class="post-field">
+            <span>Tags</span>
+            <input id="newPostTagsInput" type="text" placeholder="ui, bug (comma separated)" autocomplete="off" />
+          </label>
+          <p class="post-error" id="newPostError" hidden></p>
+          <button class="post-submit" type="submit" id="newPostSubmit">Publish post</button>
+        </form>
+      </div>
     </section>
 
     <!-- LOGIN OVERLAY -->
