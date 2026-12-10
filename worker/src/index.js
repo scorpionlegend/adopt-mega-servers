@@ -12,6 +12,9 @@
 //   SOURCE_API        URL returning the server list as JSON
 
 import { sendPush, b64uEncode } from "./webpush.js";
+import { TypingRoom } from "./typing-room.js";
+
+export { TypingRoom };
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -272,6 +275,25 @@ export default {
     if (url.pathname === "/session" && request.method === "GET") {
       const sess = await sessionOf(env, request, url);
       return sess ? json({ ok: true, email: sess.email }) : json({ error: "unauthorized" }, 401);
+    }
+
+    // Live typing over a WebSocket, one Durable Object per thread. The token
+    // travels in the query string because a WebSocket cannot send headers.
+    if (url.pathname === "/typing/ws") {
+      const sess = await sessionOf(env, request, url);
+      if (!sess) return json({ error: "unauthorized" }, 401);
+      const thread = String(url.searchParams.get("thread") || "").slice(0, 120);
+      if (!thread) return json({ error: "thread required" }, 400);
+      const name = String(url.searchParams.get("name") || sess.email || "Someone").slice(0, 60);
+      const id = env.TYPING.idFromName(thread);
+      const stub = env.TYPING.get(id);
+      const inner = new URL("https://typing-room/connect");
+      inner.searchParams.set("name", name);
+      return stub.fetch(
+        new Request(inner.toString(), {
+          headers: { Upgrade: request.headers.get("Upgrade") || "websocket" }
+        })
+      );
     }
 
     // Ephemeral typing state in KV with a short TTL. The website has no typing

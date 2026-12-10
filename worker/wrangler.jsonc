@@ -14,6 +14,23 @@
     }
   ],
 
+  "durable_objects": {
+    "bindings": [
+      {
+        // One instance per message thread, holding live typing state.
+        "name": "TYPING",
+        "class_name": "TypingRoom"
+      }
+    ]
+  },
+
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["TypingRoom"]
+    }
+  ],
+
   "vars": {
     "VAPID_SUBJECT": "https://adoptmegaservers.fans",
     "SOURCE_API": "https://adoptmegaservers.fans/api/servers",

@@ -196,8 +196,22 @@ export async function postTyping(token: string, thread: string, name: string): P
   }
 }
 
-export async function fetchTyping(token: string, thread: string): Promise<string[]> {
-  if (!apiBase() || !token) return [];
+export function typingSocketUrl(thread: string, token: string, name: string): string | null {
+  const base = apiBase();
+  if (!base || !thread || !token) return null;
+  const ws = base.replace(/^http/i, "ws");
+  return (
+    ws +
+    "/typing/ws?thread=" +
+    encodeURIComponent(thread) +
+    "&token=" +
+    encodeURIComponent(token) +
+    "&name=" +
+    encodeURIComponent(name)
+  );
+}
+
+export async function fetchTyping(token: string, thread: string): Promise<string[]> {  if (!apiBase() || !token) return [];
   try {
     const r = await fetch(apiBase() + "/typing?thread=" + encodeURIComponent(thread), {
       headers: { Authorization: "Bearer " + token },

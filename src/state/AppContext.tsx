@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { apiFetch, apiBase, fetchAccount, fetchTyping, loginRequest, logoutRequest, postTyping } from "../lib/api";
+import { apiFetch, apiBase, fetchAccount, fetchTyping, loginRequest, logoutRequest, postTyping, typingSocketUrl } from "../lib/api";
 import { messageSignature, normalizeMessages, normalizePosts, normalizeThreads } from "../lib/normalize";
 import { loadStore, saveStore } from "../lib/storage";
 import type {
@@ -480,6 +480,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 
   const typingSentAt = useRef(0);
+  const typingSocket = useRef<WebSocket | null>(null);
   const notifyTyping = useCallback(() => {
     const a = authRef.current;
     const id = activeThreadRef.current;
@@ -490,6 +491,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (now - typingSentAt.current < 3000) return;
     typingSentAt.current = now;
     const who = accountRef.current ? accountRef.current.name : a.email.split("@")[0];
+    const ws = typingSocket.current;
+    if (ws && ws.readyState === 1) {
+      try {
+        ws.send(JSON.stringify({ type: "typing", name: who }));
+        return;
+      } catch {
+        // fall through to the KV endpoint
+      }
+    }
     void postTyping(a.token, t.remoteId, who);
   }, []);
 
@@ -505,17 +515,78 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
     const token = auth.token;
     const remote = activeRemoteId;
+    const who = accountRef.current ? accountRef.current.name : auth.email.split("@")[0];
     let alive = true;
-    const tick = () => {
-      void fetchTyping(token, remote).then((names) => {
-        if (alive) setTyping(names);
-      });
+    let ws: WebSocket | null = null;
+    let poll: number | null = null;
+    const names = new Set<string>();
+    const publish = () => {
+      if (alive) setTyping(Array.from(names));
     };
-    tick();
-    const iv = window.setInterval(tick, 3000);
+
+    // Fallback for browsers or networks that block the WebSocket.
+    const startPoll = () => {
+      if (poll !== null || !alive) return;
+      const tick = () => {
+        void fetchTyping(token, remote).then((list) => {
+          if (!alive) return;
+          names.clear();
+          list.forEach((n) => names.add(n));
+          publish();
+        });
+      };
+      tick();
+      poll = window.setInterval(tick, 3000);
+    };
+
+    const url = typingSocketUrl(remote, token, who);
+    if (url && typeof WebSocket !== "undefined") {
+      try {
+        ws = new WebSocket(url);
+        typingSocket.current = ws;
+        ws.onmessage = (ev) => {
+          let data: any = null;
+          try {
+            data = JSON.parse(String(ev.data));
+          } catch {
+            return;
+          }
+          if (!data) return;
+          if (data.type === "state" && Array.isArray(data.names)) {
+            names.clear();
+            data.names.forEach((n: string) => names.add(String(n)));
+            publish();
+          } else if (data.type === "typing" && data.name) {
+            names.add(String(data.name));
+            publish();
+          } else if (data.type === "stopped" && data.name) {
+            names.delete(String(data.name));
+            publish();
+          }
+        };
+        ws.onerror = () => startPoll();
+        ws.onclose = () => {
+          if (typingSocket.current === ws) typingSocket.current = null;
+          startPoll();
+        };
+      } catch {
+        startPoll();
+      }
+    } else {
+      startPoll();
+    }
+
     return () => {
       alive = false;
-      window.clearInterval(iv);
+      if (poll !== null) window.clearInterval(poll);
+      if (typingSocket.current === ws) typingSocket.current = null;
+      if (ws) {
+        try {
+          ws.close();
+        } catch {
+          // already closed
+        }
+      }
     };
   }, [auth, activeRemoteId]);
 
