@@ -294,6 +294,32 @@ export default {
       });
     }
 
+    // Public sign-up and password reset, proxied so the app never talks to the
+    // site origin directly (CORS) and the site stays the single source of truth.
+    if (url.pathname === "/register" && request.method === "POST") {
+      const res = await fetch(SITE + "/api/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: await request.text()
+      });
+      return new Response(await res.text(), {
+        status: res.status,
+        headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...CORS }
+      });
+    }
+
+    if (url.pathname === "/password-reset" && request.method === "POST") {
+      const res = await fetch(SITE + "/api/password-reset/request", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: await request.text()
+      });
+      return new Response(await res.text(), {
+        status: res.status,
+        headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...CORS }
+      });
+    }
+
     // Read-through proxy for profile picture upload and removal.
     if (url.pathname === "/account/picture") {
       const sess = await sessionOf(env, request, url);

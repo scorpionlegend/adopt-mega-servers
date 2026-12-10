@@ -132,7 +132,6 @@ export async function uploadAvatar(token: string, file: File): Promise<SaveResul
     return { ok: false, error: "Could not reach the server" };
   }
 }
-
 export async function removeAvatar(token: string): Promise<SaveResult> {
   if (!apiBase()) return { ok: false, error: "Push server not configured" };
   try {
@@ -142,6 +141,42 @@ export async function removeAvatar(token: string): Promise<SaveResult> {
     });
     const data = await r.json().catch(() => ({}));
     if (!r.ok) return { ok: false, error: String(data.error || "Remove failed") };
+    return { ok: true, data };
+  } catch {
+    return { ok: false, error: "Could not reach the server" };
+  }
+}
+
+export async function registerRequest(
+  name: string,
+  email: string,
+  password: string,
+): Promise<SaveResult> {
+  if (!apiBase()) return { ok: false, error: "Push server not configured" };
+  try {
+    const r = await fetch(apiBase() + "/register", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, email, password }),
+    });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) return { ok: false, error: String(data.error || "Could not create the account") };
+    return { ok: true, data };
+  } catch {
+    return { ok: false, error: "Could not reach the server" };
+  }
+}
+
+export async function requestPasswordReset(email: string): Promise<SaveResult> {
+  if (!apiBase()) return { ok: false, error: "Push server not configured" };
+  try {
+    const r = await fetch(apiBase() + "/password-reset", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email }),
+    });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) return { ok: false, error: String(data.error || "Could not send the reset link") };
     return { ok: true, data };
   } catch {
     return { ok: false, error: "Could not reach the server" };
