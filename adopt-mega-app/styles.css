@@ -386,6 +386,9 @@ body {
 .avatar-sm { width: 36px; height: 36px; border-radius: 11px; }
 .avatar.hash { color: var(--accent-2); background: var(--accent-soft); border-color: rgba(232, 101, 10, 0.3); }
 .avatar .ico { width: 20px; height: 20px; }
+.thread-row .avatar.hash { color: var(--muted); }
+.thread-row.is-unread .avatar.hash { color: var(--text); }
+.thread-row .avatar.hash .ico { width: 16px; height: 16px; }
 
 .thread-info { flex: 1; min-width: 0; }
 .thread-name-row { display: flex; align-items: center; gap: 6px; min-width: 0; }

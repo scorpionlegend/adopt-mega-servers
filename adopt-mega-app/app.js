@@ -796,6 +796,7 @@
     info.appendChild(nameRow);
     info.appendChild(last);
 
+    row.className = "thread-row" + (t.unread ? " is-unread" : "");
     row.appendChild(av);
     row.appendChild(info);
 
