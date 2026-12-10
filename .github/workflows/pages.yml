@@ -28,6 +28,9 @@ permissions:
   contents: read
   pages: write
   id-token: write
+  # deploy-pages lists this run's artifact through the Actions API; without
+  # actions: read that lookup returns zero artifacts and the deploy fails.
+  actions: read
 
 concurrency:
   group: pages
