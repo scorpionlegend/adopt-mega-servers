@@ -8,10 +8,11 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { apiFetch, apiBase, loginRequest, logoutRequest } from "../lib/api";
+import { apiFetch, apiBase, fetchAccount, loginRequest, logoutRequest } from "../lib/api";
 import { messageSignature, normalizeMessages, normalizePosts, normalizeThreads } from "../lib/normalize";
 import { loadStore, saveStore } from "../lib/storage";
 import type {
+  Account,
   Auth,
   Category,
   Message,
@@ -61,6 +62,8 @@ interface AppApi {
   unreadTotal: number;
 
   auth: Auth | null;
+  account: Account | null;
+  reloadAccount: () => Promise<void>;
   meId: string | null;
   login: (email: string, password: string) => Promise<{ ok: boolean; error?: string }>;
   logout: () => Promise<void>;
@@ -143,6 +146,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const [auth, setAuth] = useState<Auth | null>(null);
   const [meId, setMeId] = useState<string | null>(null);
+  const [account, setAccount] = useState<Account | null>(null);
 
   const [activePost, setActivePost] = useState<string | null>(null);
   const [postDetail, setPostDetail] = useState<PostDetailState>({
@@ -623,10 +627,25 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const token = authRef.current && authRef.current.token;
     setAuth(null);
     setMeId(null);
+    setAccount(null);
     saveStore({ auth: null });
     setThreads([]);
     if (token) await logoutRequest(token);
   }, []);
+
+  const reloadAccount = useCallback(async () => {
+    const a = authRef.current;
+    if (!a) {
+      setAccount(null);
+      return;
+    }
+    const next = await fetchAccount(a.token);
+    setAccount(next);
+  }, []);
+
+  useEffect(() => {
+    void reloadAccount();
+  }, [auth, reloadAccount]);
 
   /* ---------------- alerts ---------------- */
 
@@ -852,6 +871,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setMsgQuery,
     unreadTotal,
     auth,
+    account,
+    reloadAccount,
     meId,
     login,
     logout,

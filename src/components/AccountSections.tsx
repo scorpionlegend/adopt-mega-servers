@@ -45,6 +45,7 @@ export function AccountSection() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
+  const [open, setOpen] = useState(true);
   const [account, setAccount] = useState<Account | null>(null);
 
   useEffect(() => {
@@ -112,7 +113,12 @@ export function AccountSection() {
 
   return (
     <div className="group">
-      <div className="row row-static">
+      <button
+        className="row row-btn"
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      >
         <span className="row-ico">
           <Icon name="i-user" />
         </span>
@@ -120,7 +126,9 @@ export function AccountSection() {
           <strong>Profile</strong>
           <span>Your name, email and password</span>
         </div>
-      </div>
+        <Icon name="i-chevron" className={"row-chev" + (open ? " is-open" : "")} />
+      </button>
+      {open ? (
       <div className="form-body">
         <label className="field">
           <span>Display name</span>
@@ -183,6 +191,7 @@ export function AccountSection() {
           onClick={() => void save()}
         />
       </div>
+      ) : null}
     </div>
   );
 }
@@ -203,6 +212,7 @@ export function ServerDashboardSection() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
+  const [open, setOpen] = useState(true);
 
   useEffect(() => {
     if (!server) return;
@@ -244,7 +254,12 @@ export function ServerDashboardSection() {
 
   return (
     <div className="group">
-      <div className="row row-static">
+      <button
+        className="row row-btn"
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      >
         <span className="row-ico">
           <Icon name="i-server" />
         </span>
@@ -252,7 +267,9 @@ export function ServerDashboardSection() {
           <strong>Server dashboard</strong>
           <span>{mine.length === 1 ? "Your server" : mine.length + " servers"}</span>
         </div>
-      </div>
+        <Icon name="i-chevron" className={"row-chev" + (open ? " is-open" : "")} />
+      </button>
+      {open ? (
       <div className="form-body">
         {mine.length > 1 ? (
           <label className="field">
@@ -341,6 +358,7 @@ export function ServerDashboardSection() {
           <p className="save-err">Add your server link before setting the server online</p>
         ) : null}
       </div>
+      ) : null}
     </div>
   );
 }

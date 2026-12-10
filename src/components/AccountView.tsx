@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useApp } from "../state/AppContext";
 import { Icon } from "./Icon";
+import { apiBase } from "../lib/api";
 import { PullIndicator, usePullToRefresh } from "./PullToRefresh";
 import { AccountSection, ServerDashboardSection } from "./AccountSections";
 import type { PrefKey } from "../lib/types";
@@ -34,6 +35,7 @@ export function AccountView({ onSignIn }: { onSignIn: () => void }) {
   const {
     servers,
     auth,
+    account,
     logout,
     alerts,
     toggleAlerts,
@@ -95,11 +97,26 @@ export function AccountView({ onSignIn }: { onSignIn: () => void }) {
 
       <div className="profile-card">
         <div className="avatar avatar-lg">
-          <Icon name="i-user" />
+          {account && account.avatarVersion ? (
+            <img
+              src={
+                apiBase() +
+                "/profile-pictures/" +
+                encodeURIComponent(account.id) +
+                "?v=" +
+                encodeURIComponent(account.avatarVersion) +
+                "&token=" +
+                encodeURIComponent(auth ? auth.token : "")
+              }
+              alt=""
+            />
+          ) : (
+            <Icon name="i-user" />
+          )}
         </div>
         <div className="profile-text">
-          <strong>{auth && auth.email ? auth.email.split("@")[0] : "Guest"}</strong>
-          <span>{auth && auth.email ? auth.email : "Not signed in"}</span>
+          <strong>{account ? account.name : auth ? auth.email.split("@")[0] : "Guest"}</strong>
+          <span>{account ? account.email : auth ? auth.email : "Not signed in"}</span>
         </div>
         <button
           className="btn btn-primary btn-sm"
