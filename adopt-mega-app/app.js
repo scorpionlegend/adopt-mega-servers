@@ -287,6 +287,15 @@
   }
 
   // The website's /api/messages returns { me, team, groups, contacts, latestPing }.
+  function applyReadMark(id, unread) {
+    var marks = state.readMarks || (state.readMarks = {});
+    var mark = marks[id];
+    if (mark == null) return unread;
+    if (unread <= mark) return 0;
+    delete marks[id];
+    return unread;
+  }
+
   function normalizeThreads(payload) {
     var out = [];
     if (!payload || typeof payload !== "object") return out;
@@ -313,7 +322,7 @@
         kind: "channel",
         name: "Team Chat",
         sub: "Hosts & admins",
-        unread: Number(payload.team.unread || 0) || 0,
+        unread: applyReadMark("site-team", Number(payload.team.unread || 0) || 0),
         messages: preview(payload.team.lastMessage)
       });
     }
@@ -327,7 +336,7 @@
         categoryId: g.categoryId ? String(g.categoryId) : "",
         name: String(g.name || "Channel"),
         sub: g.kind === "ANNOUNCEMENT" ? "Announcement" : "Channel",
-        unread: Number(g.unread || 0) || 0,
+        unread: applyReadMark("site-g-" + g.id, Number(g.unread || 0) || 0),
         messages: preview(g.lastMessage)
       });
     });
@@ -340,7 +349,7 @@
         name: String(c.name || "Conversation"),
         sub: "Direct message",
         role: String(c.role || "USER").toUpperCase(),
-        unread: Number(c.unread || 0) || 0,
+        unread: applyReadMark("site-" + c.id, Number(c.unread || 0) || 0),
         messages: preview(c.lastMessage, c.name)
       });
     });
@@ -817,6 +826,10 @@
     var t = state.threads.filter(function (x) { return x.id === id; })[0];
     if (!t) return;
     state.activeThread = id;
+    if (t.unread) {
+      state.readMarks = state.readMarks || {};
+      state.readMarks[id] = t.unread;
+    }
     t.unread = 0;
     renderThreads();
     saveStore({ threads: state.threads });
