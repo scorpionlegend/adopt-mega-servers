@@ -332,7 +332,9 @@
         id: "site-g-" + g.id,
         remoteId: "g-" + g.id,
         kind: "channel",
-        chanKind: g.kind === "ANNOUNCEMENT" ? "ANNOUNCEMENT" : g.kind === "FORUM" ? "FORUM" : "TEXT",
+        chanKind: g.kind === "ANNOUNCEMENT" ? "ANNOUNCEMENT"
+          : (!g.kind || g.kind === "TEXT" || g.kind === "PRIVATE") ? "TEXT"
+          : "FORUM",
         categoryId: g.categoryId ? String(g.categoryId) : "",
         name: String(g.name || "Channel"),
         sub: g.kind === "ANNOUNCEMENT" ? "Announcement" : "Channel",
