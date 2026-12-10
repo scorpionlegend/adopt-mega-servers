@@ -802,7 +802,6 @@
           t.messages = normalizeMessages(body, state.meId);
           renderMessages(t);
           renderThreads();
-          markThreadUpdated();
         })
         .catch(function () {});
     }
