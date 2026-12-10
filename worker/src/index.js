@@ -348,6 +348,24 @@ export default {
         const v = map[k];
         if (v && now - Number(v.ts || 0) < 8000 && v.name) names.push(String(v.name));
       }
+      // Merge in anyone typing on the website itself, so site users appear too.
+      try {
+        const res = await fetch(
+          SITE + "/api/messages/" + encodeURIComponent(thread) + "/typing",
+          { headers: { Cookie: sess.cookie, Accept: "application/json" }, cf: { cacheTtl: 0 } }
+        );
+        if (res.ok) {
+          const body = await res.json();
+          if (body && Array.isArray(body.names)) {
+            for (const n of body.names) {
+              const name = String(n || "").slice(0, 60);
+              if (name && names.indexOf(name) === -1) names.push(name);
+            }
+          }
+        }
+      } catch {
+        // the site endpoint may not be deployed yet; app-to-app typing still works
+      }
       return json({ names });
     }
 
