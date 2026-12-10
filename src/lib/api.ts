@@ -182,3 +182,30 @@ export async function requestPasswordReset(email: string): Promise<SaveResult> {
     return { ok: false, error: "Could not reach the server" };
   }
 }
+
+export async function postTyping(token: string, thread: string, name: string): Promise<void> {
+  if (!apiBase() || !token) return;
+  try {
+    await fetch(apiBase() + "/typing", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+      body: JSON.stringify({ thread, name }),
+    });
+  } catch {
+    // typing is best-effort
+  }
+}
+
+export async function fetchTyping(token: string, thread: string): Promise<string[]> {
+  if (!apiBase() || !token) return [];
+  try {
+    const r = await fetch(apiBase() + "/typing?thread=" + encodeURIComponent(thread), {
+      headers: { Authorization: "Bearer " + token },
+    });
+    if (!r.ok) return [];
+    const data = await r.json();
+    return Array.isArray(data.names) ? data.names.map(String) : [];
+  } catch {
+    return [];
+  }
+}

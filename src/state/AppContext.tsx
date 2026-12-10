@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { apiFetch, apiBase, fetchAccount, loginRequest, logoutRequest } from "../lib/api";
+import { apiFetch, apiBase, fetchAccount, fetchTyping, loginRequest, logoutRequest, postTyping } from "../lib/api";
 import { messageSignature, normalizeMessages, normalizePosts, normalizeThreads } from "../lib/normalize";
 import { loadStore, saveStore } from "../lib/storage";
 import type {
@@ -89,6 +89,9 @@ interface AppApi {
   editMessage: (id: string, body: string) => Promise<void>;
   deleteMessage: (id: string) => Promise<void>;
 
+  typing: string[];
+  notifyTyping: () => void;
+
   alerts: boolean;
   toggleAlerts: () => Promise<void>;
   prefs: Prefs;
@@ -143,6 +146,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [msgQuery, setMsgQuery] = useState("");
   const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
   const [threadUpdatedAt, setThreadUpdatedAt] = useState<number | null>(null);
+  const [typing, setTyping] = useState<string[]>([]);
 
   const [auth, setAuth] = useState<Auth | null>(null);
   const [meId, setMeId] = useState<string | null>(null);
@@ -169,6 +173,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const threadsRef = useRef<Thread[]>(threads);
   const authRef = useRef<Auth | null>(null);
   const meIdRef = useRef<string | null>(null);
+  const accountRef = useRef<Account | null>(null);
   const activeThreadRef = useRef<string | null>(null);
   const activePostRef = useRef<string | null>(null);
   const alertsRef = useRef(false);
@@ -178,6 +183,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   threadsRef.current = threads;
   authRef.current = auth;
   meIdRef.current = meId;
+  accountRef.current = account;
   activeThreadRef.current = activeThreadId;
   activePostRef.current = activePost;
   alertsRef.current = alerts;
@@ -333,6 +339,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setActiveThreadId(null);
     setActivePost(null);
     setThreadUpdatedAt(null);
+    setTyping([]);
   }, []);
 
   const refreshThread = useCallback(async (silent = false) => {
@@ -471,6 +478,46 @@ export function AppProvider({ children }: { children: ReactNode }) {
     },
     [toast],
   );
+
+  const typingSentAt = useRef(0);
+  const notifyTyping = useCallback(() => {
+    const a = authRef.current;
+    const id = activeThreadRef.current;
+    if (!a || !id) return;
+    const t = threadsRef.current.find((x) => x.id === id);
+    if (!t || !t.remoteId) return;
+    const now = Date.now();
+    if (now - typingSentAt.current < 3000) return;
+    typingSentAt.current = now;
+    const who = accountRef.current ? accountRef.current.name : a.email.split("@")[0];
+    void postTyping(a.token, t.remoteId, who);
+  }, []);
+
+  const activeRemoteId = useMemo(() => {
+    const t = threads.find((x) => x.id === activeThreadId);
+    return t && t.remoteId ? t.remoteId : null;
+  }, [threads, activeThreadId]);
+
+  useEffect(() => {
+    if (!auth || !activeRemoteId) {
+      setTyping([]);
+      return;
+    }
+    const token = auth.token;
+    const remote = activeRemoteId;
+    let alive = true;
+    const tick = () => {
+      void fetchTyping(token, remote).then((names) => {
+        if (alive) setTyping(names);
+      });
+    };
+    tick();
+    const iv = window.setInterval(tick, 3000);
+    return () => {
+      alive = false;
+      window.clearInterval(iv);
+    };
+  }, [auth, activeRemoteId]);
 
   /* ---------------- forum posts ---------------- */
 
@@ -893,6 +940,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     sendMessage,
     editMessage,
     deleteMessage,
+    typing,
+    notifyTyping,
     alerts,
     toggleAlerts,
     prefs,

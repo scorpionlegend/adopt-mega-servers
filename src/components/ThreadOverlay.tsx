@@ -145,6 +145,8 @@ export function ThreadOverlay({ onLongPress }: { onLongPress: (id: string) => vo
     openPost,
     openNewPost,
     sendMessage,
+    typing,
+    notifyTyping,
   } = useApp();
   const [draft, setDraft] = useState("");
   const bodyRef = useRef<HTMLDivElement | null>(null);
@@ -260,30 +262,43 @@ export function ThreadOverlay({ onLongPress }: { onLongPress: (id: string) => vo
       </div>
 
       {!isForum && (
-        <form
-          className="composer"
-          id="composer"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const text = draft.trim();
-            if (!text) return;
-            setDraft("");
-            void sendMessage(text);
-          }}
-        >
-          <input
-            ref={inputRef}
-            type="text"
-            placeholder="Message"
-            autoComplete="off"
-            enterKeyHint="send"
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-          />
-          <button className="send-btn" type="submit" aria-label="Send">
-            <Icon name="i-send" />
-          </button>
-        </form>
+        <>
+          {typing.length > 0 ? (
+            <p className="typing-line" id="typingLine">
+              {typing.length === 1
+                ? typing[0] + " is typing…"
+                : typing.slice(0, 2).join(", ") +
+                  (typing.length > 2 ? " and others are typing…" : " are typing…")}
+            </p>
+          ) : null}
+          <form
+            className="composer"
+            id="composer"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const text = draft.trim();
+              if (!text) return;
+              setDraft("");
+              void sendMessage(text);
+            }}
+          >
+            <input
+              ref={inputRef}
+              type="text"
+              placeholder="Message"
+              autoComplete="off"
+              enterKeyHint="send"
+              value={draft}
+              onChange={(e) => {
+                setDraft(e.target.value);
+                if (e.target.value) notifyTyping();
+              }}
+            />
+            <button className="send-btn" type="submit" aria-label="Send">
+              <Icon name="i-send" />
+            </button>
+          </form>
+        </>
       )}
     </section>
   );

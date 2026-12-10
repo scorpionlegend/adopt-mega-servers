@@ -1000,6 +1000,10 @@ body {
 .field input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 .login-err { min-height: 18px; margin: 0; font-size: 13px; color: #ff6b6b; }
 .login-submit { width: auto; align-self: flex-start; }
+.typing-line {
+  margin: 0; padding: 4px 18px 0; font-size: 12px; font-style: italic;
+  color: var(--muted-2); min-height: 18px;
+}
 .login-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .login-note { margin: 0; font-size: 12px; color: var(--accent); }
 .link-btn {
