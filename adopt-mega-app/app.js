@@ -389,6 +389,36 @@
     });
   }
 
+  // Forum posts live at /api/forums/{groupId}/posts, not /api/messages.
+  // The site renders each card from a title, optional tags and a reply count,
+  // so accept the common key spellings rather than one fixed shape.
+  function normalizePosts(payload) {
+    var list = payload;
+    if (payload && !Array.isArray(payload)) {
+      list = payload.posts || payload.messages || payload.items || payload.data || [];
+    }
+    if (!Array.isArray(list)) return [];
+    return list.map(function (p, i) {
+      var author = p.author || p.sender || p.user || {};
+      var tags = p.tags || p.labels || [];
+      var replies = p.replyCount != null ? p.replyCount
+        : p.replies != null ? p.replies
+        : (p._count && p._count.replies) || 0;
+      return {
+        id: String(p.id || "p" + i),
+        author: String(author.name || author.username || p.authorName || "Them"),
+        mine: !!(state.meId && (p.authorId === state.meId || author.id === state.meId)),
+        title: String(p.title || p.name || ""),
+        text: String(p.body || p.content || p.text || ""),
+        tags: (Array.isArray(tags) ? tags : []).map(function (g) {
+          return String((g && g.name) || g || "");
+        }).filter(Boolean),
+        replies: Number(replies) || 0,
+        ts: p.createdAt || p.created_at || Date.now()
+      };
+    });
+  }
+
   function loadMessages() {
     if (!state.auth || !apiBase()) return Promise.resolve(false);
     return apiFetch("/messages")
@@ -854,11 +884,16 @@
 
     renderMessages(t);
     if (t.remoteId && state.auth) {
-      apiFetch("/messages/" + encodeURIComponent(t.remoteId))
+      var path = t.chanKind === "FORUM"
+        ? "/forums/" + encodeURIComponent(t.remoteId.replace(/^g-/, "")) + "/posts"
+        : "/messages/" + encodeURIComponent(t.remoteId);
+      apiFetch(path)
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (body) {
           if (!body || state.activeThread !== id) return;
-          t.messages = normalizeMessages(body, state.meId);
+          t.messages = t.chanKind === "FORUM"
+            ? normalizePosts(body)
+            : normalizeMessages(body, state.meId);
           renderMessages(t);
           renderThreads();
         })
