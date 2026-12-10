@@ -1,6 +1,6 @@
 name: Deploy PWA to GitHub Pages
 
-# Publishes adopt-mega-app/ as an installable web app at
+# Publishes the built app as an installable web app at
 # https://scorpionlegend.github.io/adopt-mega-servers/
 #
 # Pages must exist for this workflow to deploy to it. Create it once under
@@ -14,7 +14,13 @@ on:
   push:
     branches: [main]
     paths:
-      - "adopt-mega-app/**"
+      - "src/**"
+      - "public/**"
+      - "index.html"
+      - "vite.config.ts"
+      - "tsconfig.json"
+      - "package.json"
+      - "package-lock.json"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -36,6 +42,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
       - name: Configure Pages
         uses: actions/configure-pages@v5
         with:
@@ -46,7 +62,7 @@ jobs:
       - name: Upload app
         uses: actions/upload-pages-artifact@v3
         with:
-          # The app is plain static files; no build step needed.
+          # The build writes the deployable static files here.
           path: adopt-mega-app
 
       - name: Deploy

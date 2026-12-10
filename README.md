@@ -10,7 +10,11 @@ and the App Store from one codebase.
 
 | Path | What it is |
 |---|---|
-| `adopt-mega-app/` | The app itself — plain HTML/CSS/JS, no bundler. **Single source of truth.** |
+| `src/` | The app itself — React 19 + TypeScript, built by Vite. **Single source of truth.** |
+| `public/` | Static files copied verbatim into the build: icons, `data/servers.json`, `manifest.webmanifest`, `sw.js` |
+| `index.html` | Vite entry point and the SVG icon sprite |
+| `vite.config.ts` | Build config; `outDir` is `adopt-mega-app/`, which is Capacitor's `webDir` |
+| `adopt-mega-app/` | **Build output** (gitignored). Regenerate with `npm run build`. |
 | `capacitor.config.json` | Capacitor config; `webDir` points at `adopt-mega-app/` |
 | `android/` | Android Studio project (Capacitor 9, AGP 9.4.1, Gradle 9.8.2, compileSdk 37) |
 | `ios/` | Xcode project (Swift Package Manager, iOS 16.0+) |
@@ -25,12 +29,15 @@ Requires **Node 24+** (Capacitor 9 requires `node >= 24`).
 
 ```bash
 npm install
+npm run build     # typecheck + bundle into adopt-mega-app/
 npx cap sync
 ```
 
-`npx cap sync` copies `adopt-mega-app/` into both native projects. The generated copies are
-gitignored on purpose — editing them directly causes drift, and a stale copy inside the APK
-already caused one hard-to-find bug.
+`npx cap sync` copies the built `adopt-mega-app/` into both native projects. The generated
+copies are gitignored on purpose — editing them directly causes drift, and a stale copy inside
+the APK already caused one hard-to-find bug.
+
+`npm run dev` serves the app at `http://localhost:5173` with hot reload.
 
 ## Android
 
@@ -67,7 +74,7 @@ Program ($99/year).
 ## Notifications
 
 Alerts use `@capacitor/local-notifications` on device and the service worker on the web.
-Both paths live in `adopt-mega-app/app.js`; the native branch is selected by
+Both paths live in `src/lib/notifications.ts`; the native branch is selected by
 `Capacitor.isNativePlatform()`.
 
 Two things to know if you touch this code:

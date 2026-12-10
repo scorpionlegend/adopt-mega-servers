@@ -2,6 +2,9 @@ node_modules/
 .jdk/
 adopt-mega-app.zip
 
+# Build output (regenerate with `npm run build`)
+adopt-mega-app/
+
 # Android build output and machine-specific config
 android/.gradle/
 android/build/

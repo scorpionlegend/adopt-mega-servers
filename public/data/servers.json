@@ -1,0 +1,30 @@
+{
+  "source": "https://adoptmegaservers.fans/api/servers",
+  "fetchedAt": "2026-12-04T18:53:00Z",
+  "servers": [
+    {
+      "id": "cmvzsrgcx0003zmgm14n5ab13",
+      "serverNumber": 1,
+      "robloxLink": "https://www.roblox.com/share?code=e00cdc5dc0332a49ab4305c7b358fe85&type=Server",
+      "description": "Main grind server",
+      "status": "ONLINE",
+      "host": { "name": "scorpionlegend" }
+    },
+    {
+      "id": "cmvzsrgd00005zmgm7lz2odbf",
+      "serverNumber": 2,
+      "robloxLink": "https://www.roblox.com/share?code=b1eb2d750146af4aba743e0227ca5aae&type=Server",
+      "description": "join a cute halloween grind home!\nopen for 12h\nhave fun chill grind repeat!\ndont rule break!!",
+      "status": "OFFLINE",
+      "host": { "name": "Giraffe0021" }
+    },
+    {
+      "id": "cmx845xjl0001pb08gvyj5y8j",
+      "serverNumber": 3,
+      "robloxLink": "",
+      "description": "",
+      "status": "OFFLINE",
+      "host": { "name": "Micca" }
+    }
+  ]
+}

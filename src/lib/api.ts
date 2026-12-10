@@ -1,0 +1,70 @@
+declare global {
+  interface Window {
+    AMS_PUSH_SERVER?: string;
+    AMS?: { notifyDm?: (from: string, preview: string, threadId: string) => Promise<boolean> };
+    Capacitor?: {
+      isNativePlatform?: () => boolean;
+      Plugins?: Record<string, any>;
+    };
+  }
+}
+
+// Base URL of the push Worker. Empty means push is not configured yet and the
+// app falls back to in-page alerts only.
+export const PUSH_SERVER: string =
+  (typeof window !== "undefined" && window.AMS_PUSH_SERVER) || "";
+
+export function apiBase(): string {
+  return (PUSH_SERVER || "").replace(/\/$/, "");
+}
+
+export interface ApiOptions {
+  method?: string;
+  body?: unknown;
+  token?: string | null;
+}
+
+export function apiFetch(path: string, opts: ApiOptions = {}): Promise<Response> {
+  const headers: Record<string, string> = {};
+  if (opts.token) headers.Authorization = "Bearer " + opts.token;
+  if (opts.body !== undefined) headers["Content-Type"] = "application/json";
+  return fetch(apiBase() + path, {
+    method: opts.method || "GET",
+    headers,
+    body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+  });
+}
+
+export interface LoginResult {
+  ok: boolean;
+  error?: string;
+  token?: string;
+  email?: string;
+}
+
+export async function loginRequest(email: string, password: string): Promise<LoginResult> {
+  if (!apiBase()) return { ok: false, error: "Push server not configured" };
+  try {
+    const r = await fetch(apiBase() + "/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password }),
+    });
+    const body = await r.json().catch(() => ({}));
+    if (!r.ok || !body.token) {
+      return { ok: false, error: r.status === 401 ? "Wrong email or password" : "Sign in failed" };
+    }
+    return { ok: true, token: body.token, email: body.email };
+  } catch {
+    return { ok: false, error: "Could not reach the server" };
+  }
+}
+
+export function logoutRequest(token: string): Promise<unknown> {
+  if (!token || !apiBase()) return Promise.resolve();
+  return fetch(apiBase() + "/logout", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+    body: "{}",
+  }).catch(() => undefined);
+}

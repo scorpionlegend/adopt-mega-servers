@@ -21,6 +21,11 @@
 
 html, body { height: 100%; }
 
+/* React mounts into #root. display:contents keeps .phone a direct flex child of
+   body, which is what the layout below assumes; a plain block wrapper collapses
+   the phone to zero width. */
+#root { display: contents; }
+
 body {
   margin: 0;
   background: var(--bg-deep);
@@ -56,7 +61,9 @@ body {
   max-width: 460px;
   height: 100dvh;
   background: var(--bg);
-  overflow: hidden;
+  /* clip, not hidden: hidden still makes .phone a scroll container, so a focus
+     change can scroll it sideways and shift every view off-screen. */
+  overflow: clip;
 }
 
 @media (min-width: 520px) {
@@ -67,6 +74,40 @@ body {
     border-radius: 28px;
     box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
   }
+}
+
+/* Tablets fill the screen: no width cap, no card frame, no rounded corners. */
+@media (min-width: 768px) {
+  body { align-items: stretch; background: var(--bg); }
+  .phone {
+    max-width: none;
+    width: 100%;
+    height: 100dvh;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+}
+
+/* Tablet Messages is two panes, Discord style: the thread list stays pinned on
+   the left and the open thread sits beside it instead of sliding over it. */
+@media (min-width: 768px) {
+  .phone[data-tab="messages"] .view[data-view="messages"] {
+    right: auto;
+    width: 320px;
+    border-right: 1px solid var(--border);
+  }
+  .phone[data-tab="messages"] #thread {
+    left: 320px;
+    bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
+    transform: none;
+    visibility: visible;
+    transition: none;
+  }
+  .phone[data-tab="messages"] #thread > .thread-head .icon-btn[aria-label="Back"] {
+    display: none;
+  }
+  .phone[data-tab="messages"] .thread-empty { display: flex; }
 }
 
 /* ---------- views ---------- */
@@ -639,6 +680,27 @@ body {
 }
 .thread-updated[hidden] { display: none; }
 
+/* Shown only in the tablet two-pane layout, when no thread is selected. */
+.thread-empty {
+  display: none;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  text-align: center;
+  color: var(--muted);
+}
+.thread-empty-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  max-width: 320px;
+}
+.thread-empty-inner .ico { width: 34px; height: 34px; color: var(--muted-2); }
+.thread-empty-inner strong { font-size: 15px; color: var(--text); }
+.thread-empty-inner span { font-size: 12.5px; line-height: 1.5; }
+
 .divider {
   display: flex;
   align-items: center;
@@ -935,4 +997,4 @@ body {
 }
 .field input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 .login-err { min-height: 18px; margin: 0; font-size: 13px; color: #ff6b6b; }
-.login-submit { width: 100%; }
+.login-submit { width: auto; align-self: flex-start; }
