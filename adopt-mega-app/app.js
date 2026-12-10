@@ -802,6 +802,7 @@
           t.messages = normalizeMessages(body, state.meId);
           renderMessages(t);
           renderThreads();
+          markThreadUpdated();
         })
         .catch(function () {});
     }
@@ -815,6 +816,12 @@
     var overlay = $("#thread");
     overlay.classList.remove("is-open");
     overlay.setAttribute("aria-hidden", "true");
+    var upd = $("#threadUpdated");
+    if (upd) {
+      upd.hidden = true;
+      upd.textContent = "";
+    }
+    state.threadUpdatedAt = null;
     state.activeThread = null;
   }
 
@@ -923,6 +930,14 @@
     return Promise.all(jobs);
   }
 
+  function markThreadUpdated() {
+    var el = $("#threadUpdated");
+    if (!el) return;
+    state.threadUpdatedAt = Date.now();
+    el.textContent = "Updated " + timeLabel(state.threadUpdatedAt);
+    el.hidden = false;
+  }
+
   function refreshThread() {
     var t = state.threads.filter(function (x) { return x.id === state.activeThread; })[0];
     if (!t || !t.remoteId || !state.auth) return Promise.resolve();
@@ -933,6 +948,7 @@
         t.messages = normalizeMessages(body, state.meId);
         renderMessages(t);
         renderThreads();
+        markThreadUpdated();
       })
       .catch(function () {});
   }
