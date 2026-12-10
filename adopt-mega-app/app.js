@@ -912,7 +912,7 @@
       title.textContent = p.title || p.text || "(untitled post)";
       card.appendChild(title);
 
-      if (p.tags.length) {
+      if (p.tags && p.tags.length) {
         var tagRow = document.createElement("div");
         tagRow.className = "post-tags";
         p.tags.forEach(function (name) {
@@ -932,7 +932,8 @@
       time.textContent = timeLabel(p.ts);
       var replies = document.createElement("span");
       replies.className = "post-replies";
-      replies.textContent = p.replies + (p.replies === 1 ? " reply" : " replies");
+      var n = Number(p.replies) || 0;
+      replies.textContent = n + (n === 1 ? " reply" : " replies");
       meta.appendChild(who);
       meta.appendChild(time);
       meta.appendChild(replies);
