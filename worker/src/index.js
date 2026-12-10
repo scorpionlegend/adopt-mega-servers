@@ -274,6 +274,26 @@ export default {
       return sess ? json({ ok: true, email: sess.email }) : json({ error: "unauthorized" }, 401);
     }
 
+    // Read-through proxy for the website's profile pictures. The site route
+    // requires a session and 307-redirects to a signed storage URL, so follow
+    // the redirect here and stream the bytes back with a private cache.
+    if (url.pathname.startsWith("/profile-pictures/")) {
+      const sess = await sessionOf(env, request, url);
+      if (!sess) return new Response(null, { status: 401, headers: CORS });
+      const rest = url.pathname.slice("/profile-pictures".length);
+      const target = SITE + "/api/profile-pictures" + rest + (url.search ? url.search.replace(/[?&]token=[^&]*/, "") : "");
+      const res = await fetch(target, { headers: { Cookie: sess.cookie }, redirect: "follow" });
+      if (!res.ok) return new Response(null, { status: res.status, headers: CORS });
+      return new Response(res.body, {
+        status: 200,
+        headers: {
+          "Content-Type": res.headers.get("Content-Type") || "image/jpeg",
+          "Cache-Control": "private, max-age=300",
+          ...CORS
+        }
+      });
+    }
+
     // Read-through proxy for the website's message system.
     if (url.pathname.startsWith("/messages")) {
       const sess = await sessionOf(env, request, url);

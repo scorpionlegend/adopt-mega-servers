@@ -28,6 +28,8 @@ export interface ServersPayload {
 export interface Message {
   id: string;
   author: string;
+  userId?: string;
+  avatarVersion?: string | null;
   role?: Role;
   announcement?: boolean;
   command?: string;
@@ -42,6 +44,8 @@ export interface Message {
 export interface Thread {
   id: string;
   remoteId?: string;
+  userId?: string;
+  avatarVersion?: string | null;
   kind: ThreadKind;
   chanKind?: ChanKind;
   categoryId?: string;

@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import { useApp } from "../state/AppContext";
 import { channelIcon, dayLabel, initials, roleLabel, timeLabel } from "../lib/format";
 import { Icon } from "./Icon";
+import { Avatar } from "./Avatar";
 import { Linkified } from "./Linkified";
 import { PullIndicator, usePullToRefresh } from "./PullToRefresh";
-import type { Message, Thread } from "../lib/types";
+import type { Message, Role, Thread } from "../lib/types";
 
 function commandEmoji(command: string): string {
   if (command === "open") return "\u{1F49A}";
@@ -49,9 +50,11 @@ function PostCard({ post, onOpen }: { post: Message; onOpen: () => void }) {
 
 function MessageRow({
   msg,
+  token,
   onLongPress,
 }: {
   msg: Message;
+  token?: string | null;
   onLongPress: (id: string) => void;
 }) {
   const pressable = msg.mine && !msg.announcement;
@@ -96,7 +99,13 @@ function MessageRow({
           <img src="icons/logo-heart-paw.png" alt="" />
         </div>
       ) : (
-        <div className={"avatar role-" + role.toLowerCase()}>{initials(msg.author)}</div>
+        <Avatar
+          userId={msg.userId}
+          avatarVersion={msg.avatarVersion}
+          name={msg.author}
+          role={role as Role}
+          token={token}
+        />
       )}
 
       <div className="msg-main">
@@ -129,6 +138,7 @@ function MessageRow({
 export function ThreadOverlay({ onLongPress }: { onLongPress: (id: string) => void }) {
   const {
     activeThread,
+    auth,
     closeThread,
     refreshThread,
     threadUpdatedAt,
@@ -241,7 +251,7 @@ export function ThreadOverlay({ onLongPress }: { onLongPress: (id: string) => vo
               return (
                 <div key={m.id} style={{ display: "contents" }}>
                   {day !== prev && <div className="divider">{day}</div>}
-                  <MessageRow msg={m} onLongPress={onLongPress} />
+                  <MessageRow msg={m} token={auth?.token} onLongPress={onLongPress} />
                 </div>
               );
             })

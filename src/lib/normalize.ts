@@ -77,6 +77,8 @@ export function normalizeThreads(
     out.push({
       id: "site-" + c.id,
       remoteId: String(c.id),
+      userId: String(c.id),
+      avatarVersion: c.avatarVersion ?? null,
       kind: "dm",
       name: String(c.name || "Conversation"),
       sub: "Direct message",
@@ -106,6 +108,8 @@ export function normalizeMessages(payload: Any | null, meId: string | null): Mes
     return {
       id: String(m.id || "m" + i),
       author: String(sender.name || "Them"),
+      userId: m.senderId ? String(m.senderId) : undefined,
+      avatarVersion: sender.avatarVersion ?? null,
       role,
       announcement: !!ann,
       command: ann && typeof ann === "object" ? String(ann.command || "") : "",

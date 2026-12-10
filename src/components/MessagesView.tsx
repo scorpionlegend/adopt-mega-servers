@@ -2,10 +2,11 @@ import { useMemo } from "react";
 import { useApp } from "../state/AppContext";
 import { channelIcon, initials, roleLabel } from "../lib/format";
 import { Icon } from "./Icon";
+import { Avatar } from "./Avatar";
 import { PullIndicator, usePullToRefresh } from "./PullToRefresh";
 import type { Thread } from "../lib/types";
 
-function ThreadRow({ thread, onOpen }: { thread: Thread; onOpen: () => void }) {
+function ThreadRow({ thread, token, onOpen }: { thread: Thread; token?: string | null; onOpen: () => void }) {
   const isChannel = thread.kind === "channel";
   const last = thread.messages[thread.messages.length - 1];
   const role = String(thread.role || "USER").toUpperCase();
@@ -16,9 +17,19 @@ function ThreadRow({ thread, onOpen }: { thread: Thread; onOpen: () => void }) {
       type="button"
       onClick={onOpen}
     >
-      <div className={"avatar" + (isChannel ? " hash" : "")}>
-        {isChannel ? <Icon name={channelIcon(thread.chanKind)} /> : initials(thread.name)}
-      </div>
+      {isChannel ? (
+        <div className="avatar hash">
+          <Icon name={channelIcon(thread.chanKind)} />
+        </div>
+      ) : (
+        <Avatar
+          userId={thread.userId}
+          avatarVersion={thread.avatarVersion}
+          name={thread.name}
+          role={role as Thread["role"]}
+          token={token}
+        />
+      )}
 
       <div className="thread-info">
         <div className="thread-name-row">
@@ -139,7 +150,7 @@ export function MessagesView({ onSignIn }: { onSignIn: () => void }) {
             <div key={g.label}>
               <div className="section-label">{g.label}</div>
               {g.items.map((t) => (
-                <ThreadRow key={t.id} thread={t} onOpen={() => openThread(t.id)} />
+                <ThreadRow key={t.id} thread={t} token={auth?.token} onOpen={() => openThread(t.id)} />
               ))}
             </div>
           ))
