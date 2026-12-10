@@ -289,6 +289,10 @@
     var out = [];
     if (!payload || typeof payload !== "object") return out;
 
+    state.categories = (payload.categories || []).map(function (c) {
+      return { id: String(c.id || ""), name: String(c.name || "Category") };
+    });
+
     function preview(lm, fallbackAuthor) {
       if (!lm) return [];
       return [{
@@ -317,6 +321,8 @@
         id: "site-g-" + g.id,
         remoteId: "g-" + g.id,
         kind: "channel",
+        chanKind: g.kind === "ANNOUNCEMENT" ? "ANNOUNCEMENT" : "TEXT",
+        categoryId: g.categoryId ? String(g.categoryId) : "",
         name: String(g.name || "Channel"),
         sub: g.kind === "ANNOUNCEMENT" ? "Announcement" : "Channel",
         unread: Number(g.unread || 0) || 0,
@@ -731,7 +737,16 @@
       shown.forEach(function (t) { wrap.appendChild(threadRow(t)); });
     }
 
-    section("Channels", channels);
+    var cats = state.categories || [];
+    var used = {};
+    cats.forEach(function (c) {
+      var items = channels.filter(function (t) { return t.categoryId === c.id; });
+      if (!items.length) return;
+      used[c.id] = true;
+      section(c.name, items);
+    });
+    var loose = channels.filter(function (t) { return !t.categoryId || !used[t.categoryId]; });
+    if (loose.length) section(cats.length ? "Other channels" : "Channels", loose);
     section("Direct messages", dms);
 
     if (!wrap.children.length) {
@@ -755,7 +770,8 @@
     var av = document.createElement("div");
     av.className = "avatar" + (t.kind === "channel" ? " hash" : "");
     if (t.kind === "channel") {
-      av.innerHTML = '<svg class="ico"><use href="#i-hash"/></svg>';
+      var ico = t.chanKind === "ANNOUNCEMENT" ? "i-megaphone" : "i-hash";
+      av.innerHTML = '<svg class="ico"><use href="#' + ico + '"/></svg>';
     } else {
       av.textContent = initials(t.name);
     }
@@ -842,6 +858,25 @@
     state.activeThread = null;
   }
 
+  function appendLinkified(parent, text) {
+    var re = /(https?:\/\/[^\s<>"']+)/gi;
+    var last = 0;
+    var m;
+    while ((m = re.exec(text)) !== null) {
+      if (m.index > last) parent.appendChild(document.createTextNode(text.slice(last, m.index)));
+      var url = m[1].replace(/[.,;:!?)\]]+$/, "");
+      var a = document.createElement("a");
+      a.href = url;
+      a.textContent = url;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      parent.appendChild(a);
+      last = m.index + url.length;
+      re.lastIndex = last;
+    }
+    if (last < text.length) parent.appendChild(document.createTextNode(text.slice(last)));
+  }
+
   function renderMessages(t) {
     var body = $("#threadBody");
     body.innerHTML = "";
@@ -909,7 +944,7 @@
         pre.textContent = emoji;
         bubble.appendChild(pre);
       }
-      bubble.appendChild(document.createTextNode(m.text));
+      appendLinkified(bubble, m.text);
       main.appendChild(head);
       main.appendChild(bubble);
 
