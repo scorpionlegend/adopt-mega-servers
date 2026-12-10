@@ -645,6 +645,25 @@ body {
 
 .msg { display: flex; gap: 9px; max-width: 88%; }
 .msg .avatar { width: 32px; height: 32px; border-radius: 10px; font-size: 12px; }
+.msg .avatar.role-admin { background: linear-gradient(135deg, #ffa24c, #e8450a); color: #fff; }
+.msg .avatar.role-host { background: #b45309; color: #fff; }
+.msg .avatar.role-user { background: #0369a1; color: #fff; }
+.msg .avatar.announce { background: var(--card-2); overflow: hidden; padding: 0; }
+.msg .avatar.announce img { width: 100%; height: 100%; object-fit: contain; padding: 2px; }
+.msg-author .is-announce { color: var(--accent-2); }
+.role-badge {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 1px 5px;
+  border-radius: 5px;
+  line-height: 1.5;
+}
+.role-badge.admin { background: rgba(232, 101, 10, 0.16); color: var(--accent-2); }
+.role-badge.host { background: rgba(251, 191, 36, 0.14); color: #fbbf24; }
+.role-badge.user { background: rgba(14, 165, 233, 0.16); color: #38bdf8; }
+.role-badge.app { background: rgba(232, 101, 10, 0.2); color: var(--accent-2); }
 .msg-main { min-width: 0; }
 .msg-author { display: flex; align-items: baseline; gap: 7px; margin-bottom: 2px; }
 .msg-author strong { font-size: 12.5px; font-weight: 600; color: var(--accent-2); }

@@ -340,14 +340,19 @@
   }
 
   // A thread's messages come from /api/messages/{threadId} as { messages, group }.
+  // The website renders each row from sender.name, sender.role and the
+  // announcement flag, so those are carried through here.
   function normalizeMessages(payload, meId) {
     var list = (payload && payload.messages) || [];
     if (!Array.isArray(list)) return [];
     return list.map(function (m, i) {
       var sender = m.sender || {};
+      var role = String(sender.role || "USER").toUpperCase();
       return {
         id: String(m.id || "m" + i),
         author: String(sender.name || "Them"),
+        role: role,
+        announcement: !!m.announcement,
         mine: !!(meId && m.senderId === meId),
         text: String(m.body || ""),
         ts: m.createdAt || Date.now()
@@ -845,21 +850,41 @@
         lastDay = day;
       }
       var row = document.createElement("div");
-      row.className = "msg" + (m.mine ? " mine" : "");
+      row.className = "msg" + (m.mine && !m.announcement ? " mine" : "");
 
       var av = document.createElement("div");
-      av.className = "avatar";
-      av.textContent = m.mine ? "Y" : initials(m.author);
+      if (m.announcement) {
+        av.className = "avatar announce";
+        var logo = document.createElement("img");
+        logo.src = "icons/logo-heart-paw.png";
+        logo.alt = "";
+        av.appendChild(logo);
+      } else {
+        av.className = "avatar role-" + String(m.role || "USER").toLowerCase();
+        av.textContent = initials(m.author);
+      }
 
       var main = document.createElement("div");
       main.className = "msg-main";
       var head = document.createElement("div");
       head.className = "msg-author";
       var who = document.createElement("strong");
-      who.textContent = m.mine ? "You" : m.author;
+      who.textContent = m.announcement ? "Adopt Me Mega Servers" : (m.mine ? "You" : m.author);
+      if (m.announcement) who.className = "is-announce";
+      var badge = document.createElement("span");
+      if (m.announcement) {
+        badge.className = "role-badge app";
+        badge.textContent = "APP";
+        badge.title = "Command by " + m.author;
+      } else {
+        var role = String(m.role || "USER").toUpperCase();
+        badge.className = "role-badge " + role.toLowerCase();
+        badge.textContent = role === "ADMIN" ? "Admin" : role === "HOST" ? "Host" : "User";
+      }
       var time = document.createElement("time");
       time.textContent = timeLabel(m.ts);
       head.appendChild(who);
+      head.appendChild(badge);
       head.appendChild(time);
       var bubble = document.createElement("div");
       bubble.className = "bubble";
