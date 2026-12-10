@@ -210,6 +210,30 @@ export default {
       return json({ ok: true });
     }
 
+    if (url.pathname === "/servers" && request.method === "GET") {
+      try {
+        const res = await fetch(env.SOURCE_API, {
+          headers: { Accept: "application/json" },
+          cf: { cacheTtl: 0 }
+        });
+        if (!res.ok) throw new Error("source " + res.status);
+        const data = await res.json();
+        const list = Array.isArray(data) ? data : data.servers || [];
+        const servers = list.map((s) => ({
+          id: s.id,
+          serverNumber: s.serverNumber,
+          robloxLink: s.robloxLink || null,
+          description: s.description || null,
+          status: s.status,
+          badges: Array.isArray(s.badges) ? s.badges : [],
+          host: s.host && s.host.name ? { name: s.host.name } : null
+        }));
+        return json({ servers, fetchedAt: new Date().toISOString() });
+      } catch (e) {
+        return json({ error: String(e.message || e) }, 502);
+      }
+    }
+
     if (url.pathname === "/status") {
       try {
         const list = await fetchServers(env);

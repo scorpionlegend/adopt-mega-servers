@@ -10,7 +10,6 @@ import {
 } from "react";
 import { apiFetch, apiBase, loginRequest, logoutRequest } from "../lib/api";
 import { messageSignature, normalizeMessages, normalizePosts, normalizeThreads } from "../lib/normalize";
-import { seedThreads } from "../lib/seed";
 import { loadStore, saveStore } from "../lib/storage";
 import type {
   Auth,
@@ -136,7 +135,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [filter, setFilter] = useState<ServerFilter>("all");
   const [query, setQuery] = useState("");
 
-  const [threads, setThreads] = useState<Thread[]>(() => seedThreads());
+  const [threads, setThreads] = useState<Thread[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [msgQuery, setMsgQuery] = useState("");
   const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
@@ -228,10 +227,25 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const loadServers = useCallback(async () => {
     setServersBusy(true);
+    let live = false;
     try {
-      const r = await fetch("data/servers.json", { cache: "no-store" });
-      if (!r.ok) throw new Error("bad status");
-      const data = (await r.json()) as ServersPayload;
+      let data: ServersPayload | null = null;
+      if (apiBase()) {
+        try {
+          const lr = await fetch(apiBase() + "/servers", { cache: "no-store" });
+          if (lr.ok) {
+            data = (await lr.json()) as ServersPayload;
+            live = true;
+          }
+        } catch {
+          // fall through to the bundled snapshot
+        }
+      }
+      if (!data) {
+        const r = await fetch("data/servers.json", { cache: "no-store" });
+        if (!r.ok) throw new Error("bad status");
+        data = (await r.json()) as ServersPayload;
+      }
       const next = (data.servers || [])
         .slice()
         .sort((a, b) => a.serverNumber - b.serverNumber);
@@ -245,7 +259,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (data.fetchedAt) {
         const d = new Date(data.fetchedAt);
         setSnapshotNote(
-          "Server list snapshot from adoptmegaservers.fans · " +
+          (live ? "Live from adoptmegaservers.fans · " : "Server list snapshot from adoptmegaservers.fans · ") +
             d.toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" }),
         );
       }
@@ -267,7 +281,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (r.status === 401) {
         setAuth(null);
         saveStore({ auth: null });
-        setThreads(seedThreads());
+        setThreads([]);
         return false;
       }
       const body = await r.json();
@@ -624,7 +638,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setAuth(null);
     setMeId(null);
     saveStore({ auth: null });
-    setThreads(seedThreads());
+    setThreads([]);
     if (token) await logoutRequest(token);
   }, []);
 
