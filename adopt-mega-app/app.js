@@ -1326,11 +1326,16 @@
   function refreshThread(silent) {
     var t = state.threads.filter(function (x) { return x.id === state.activeThread; })[0];
     if (!t || !t.remoteId || !state.auth) return Promise.resolve();
-    return apiFetch("/messages/" + encodeURIComponent(t.remoteId))
+    var path = t.chanKind === "FORUM"
+      ? "/forums/" + encodeURIComponent(t.remoteId.replace(/^g-/, "")) + "/posts"
+      : "/messages/" + encodeURIComponent(t.remoteId);
+    return apiFetch(path)
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (body) {
         if (!body || state.activeThread !== t.id) return;
-        var next = normalizeMessages(body, state.meId);
+        var next = t.chanKind === "FORUM"
+          ? normalizePosts(body)
+          : normalizeMessages(body, state.meId);
         if (silent && messageSignature(next) === messageSignature(t.messages)) return;
         t.messages = next;
         renderMessages(t);
