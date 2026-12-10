@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useApp } from "../state/AppContext";
 import { Icon } from "./Icon";
 import { PullIndicator, usePullToRefresh } from "./PullToRefresh";
@@ -46,6 +46,7 @@ export function AccountView({ onSignIn }: { onSignIn: () => void }) {
   } = useApp();
 
   const pull = usePullToRefresh<HTMLElement>(() => refreshView("account"));
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const stats = useMemo(() => {
     const online = servers.filter((s) => s.status === "ONLINE").length;
@@ -79,6 +80,16 @@ export function AccountView({ onSignIn }: { onSignIn: () => void }) {
             <p>Profile and app settings</p>
           </div>
         </div>
+        <button
+          className="icon-btn"
+          id="settingsBtn"
+          type="button"
+          aria-label="Settings"
+          aria-expanded={settingsOpen}
+          onClick={() => setSettingsOpen(true)}
+        >
+          <Icon name="i-cog" />
+        </button>
       </header>
 
       <div className="profile-card">
@@ -120,7 +131,28 @@ export function AccountView({ onSignIn }: { onSignIn: () => void }) {
         </div>
       </div>
 
-      <h2 className="section-title">Settings</h2>
+      <section
+        className={"thread" + (settingsOpen ? " is-open" : "")}
+        id="settings"
+        aria-hidden={!settingsOpen}
+      >
+        <header className="thread-head">
+          <button
+            className="icon-btn"
+            id="settingsClose"
+            type="button"
+            aria-label="Close"
+            onClick={() => setSettingsOpen(false)}
+          >
+            <Icon name="i-close" />
+          </button>
+          <div className="thread-title">
+            <strong>Settings</strong>
+            <span>Alerts and app preferences</span>
+          </div>
+        </header>
+        <div className="thread-scroll">
+          <div className="thread-body">
       <div className="group">
         <div className="row">
           <span className="row-ico">
@@ -213,6 +245,9 @@ export function AccountView({ onSignIn }: { onSignIn: () => void }) {
           <Icon name="i-chevron" className="row-chev" />
         </a>
       </div>
+          </div>
+        </div>
+      </section>
 
       {canInstall && (
         <div className="group">
