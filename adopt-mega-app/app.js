@@ -13,7 +13,9 @@
     prefs: { open: true, close: true, refresh: false, dm: true },
     auth: null,
     meId: null,
-    installPrompt: null
+    installPrompt: null,
+    sheetMsgId: null,
+    editMsgId: null
   };
 
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
@@ -900,6 +902,10 @@
       }
       var row = document.createElement("div");
       row.className = "msg" + (m.mine && !m.announcement ? " mine" : "");
+      if (m.mine && !m.announcement) {
+        row.classList.add("is-pressable");
+        row.setAttribute("data-msg-id", m.id);
+      }
 
       var av = document.createElement("div");
       if (m.announcement) {
@@ -956,8 +962,202 @@
     requestAnimationFrame(function () { body.scrollTop = body.scrollHeight; });
   }
 
-  function sendMessage(text) {
+  /* ---------------- message actions ---------------- */
+
+  function activeMessage(id) {
     var t = state.threads.filter(function (x) { return x.id === state.activeThread; })[0];
+    if (!t) return null;
+    var m = t.messages.filter(function (x) { return x.id === id; })[0];
+    return m ? { thread: t, msg: m } : null;
+  }
+
+  function closeMsgSheet() {
+    var sheet = $("#msgSheet");
+    var scrim = $("#msgSheetScrim");
+    if (sheet) sheet.hidden = true;
+    if (scrim) scrim.hidden = true;
+    state.sheetMsgId = null;
+  }
+
+  function openMsgSheet(id) {
+    var found = activeMessage(id);
+    if (!found) return;
+    state.sheetMsgId = id;
+    var title = $("#msgSheetTitle");
+    if (title) title.textContent = found.msg.text.slice(0, 60) || "Message";
+    var sheet = $("#msgSheet");
+    var scrim = $("#msgSheetScrim");
+    if (scrim) scrim.hidden = false;
+    if (sheet) sheet.hidden = false;
+  }
+
+  function closeEditSheet() {
+    var sheet = $("#editSheet");
+    var scrim = $("#editScrim");
+    if (sheet) sheet.hidden = true;
+    if (scrim) scrim.hidden = true;
+    state.editMsgId = null;
+  }
+
+  function openEditSheet(id) {
+    var found = activeMessage(id);
+    if (!found) return;
+    state.editMsgId = id;
+    var input = $("#editInput");
+    if (input) input.value = found.msg.text;
+    var scrim = $("#editScrim");
+    var sheet = $("#editSheet");
+    if (scrim) scrim.hidden = false;
+    if (sheet) sheet.hidden = false;
+    if (input) {
+      input.focus();
+      input.setSelectionRange(input.value.length, input.value.length);
+    }
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text);
+    }
+    return new Promise(function (resolve, reject) {
+      var ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+      document.body.removeChild(ta);
+      ok ? resolve() : reject(new Error("copy failed"));
+    });
+  }
+
+  function editMessage(id, body) {
+    var found = activeMessage(id);
+    if (!found || !found.thread.remoteId) return Promise.resolve();
+    return apiFetch("/messages/" + encodeURIComponent(found.thread.remoteId) + "/" + encodeURIComponent(id), {
+      method: "PATCH",
+      body: { body: body }
+    }).then(function (r) {
+      if (!r.ok) throw new Error("edit failed");
+      return r.json().catch(function () { return {}; });
+    }).then(function (res) {
+      found.msg.text = typeof res.body === "string" ? res.body : body;
+      renderMessages(found.thread);
+      renderThreads();
+      toast("Message updated");
+    }).catch(function () { toast("Could not update message"); });
+  }
+
+  function deleteMessage(id) {
+    var found = activeMessage(id);
+    if (!found || !found.thread.remoteId) return Promise.resolve();
+    return apiFetch("/messages/" + encodeURIComponent(found.thread.remoteId) + "/" + encodeURIComponent(id), {
+      method: "DELETE"
+    }).then(function (r) {
+      if (!r.ok) throw new Error("delete failed");
+      found.thread.messages = found.thread.messages.filter(function (x) { return x.id !== id; });
+      renderMessages(found.thread);
+      renderThreads();
+      toast("Message deleted");
+    }).catch(function () { toast("Could not delete message"); });
+  }
+
+  function wireMessageActions() {
+    var body = $("#threadBody");
+    if (!body) return;
+    var timer = null;
+    var pressed = null;
+
+    function cancel() {
+      clearTimeout(timer);
+      timer = null;
+      if (pressed) pressed.classList.remove("is-pressing");
+      pressed = null;
+    }
+
+    body.addEventListener("touchstart", function (e) {
+      var row = e.target.closest ? e.target.closest(".msg.is-pressable") : null;
+      if (!row || e.touches.length !== 1) return;
+      pressed = row;
+      row.classList.add("is-pressing");
+      timer = setTimeout(function () {
+        var id = row.getAttribute("data-msg-id");
+        cancel();
+        if (id) openMsgSheet(id);
+      }, 480);
+    }, { passive: true });
+
+    ["touchend", "touchcancel", "touchmove"].forEach(function (ev) {
+      body.addEventListener(ev, cancel, { passive: true });
+    });
+
+    body.addEventListener("contextmenu", function (e) {
+      var row = e.target.closest ? e.target.closest(".msg.is-pressable") : null;
+      if (!row) return;
+      e.preventDefault();
+      var id = row.getAttribute("data-msg-id");
+      if (id) openMsgSheet(id);
+    });
+
+    var sheet = $("#msgSheet");
+    if (sheet) {
+      sheet.addEventListener("click", function (e) {
+        var btn = e.target.closest ? e.target.closest("[data-msg-action]") : null;
+        if (!btn) return;
+        var action = btn.getAttribute("data-msg-action");
+        var id = state.sheetMsgId;
+        closeMsgSheet();
+        if (!id) return;
+        if (action === "copy") {
+          var found = activeMessage(id);
+          if (!found) return;
+          copyText(found.msg.text)
+            .then(function () { toast("Copied to clipboard"); })
+            .catch(function () { toast("Could not copy"); });
+        } else if (action === "edit") {
+          openEditSheet(id);
+        } else if (action === "delete") {
+          if (window.confirm("Delete this message for everyone? This cannot be undone.")) {
+            deleteMessage(id);
+          }
+        }
+      });
+    }
+
+    var scrim = $("#msgSheetScrim");
+    if (scrim) scrim.addEventListener("click", closeMsgSheet);
+
+    var editScrim = $("#editScrim");
+    if (editScrim) editScrim.addEventListener("click", closeEditSheet);
+
+    var editSheet = $("#editSheet");
+    if (editSheet) {
+      editSheet.addEventListener("click", function (e) {
+        var btn = e.target.closest ? e.target.closest('[data-msg-action="edit-cancel"]') : null;
+        if (btn) closeEditSheet();
+      });
+      editSheet.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var id = state.editMsgId;
+        var input = $("#editInput");
+        var next = input ? input.value.trim() : "";
+        if (!id || !next) return;
+        closeEditSheet();
+        editMessage(id, next);
+      });
+    }
+
+    document.addEventListener("keydown", function (e) {
+      if (e.key !== "Escape") return;
+      closeMsgSheet();
+      closeEditSheet();
+    });
+  }
+
+  function sendMessage(text) {    var t = state.threads.filter(function (x) { return x.id === state.activeThread; })[0];
     if (!t) return;
     if (t.remoteId && state.auth) {
       apiFetch("/messages/" + encodeURIComponent(t.remoteId), { method: "POST", body: { body: text } })
@@ -1182,6 +1382,7 @@
     renderThreads();
     loadServers();
     wirePullToRefresh();
+    wireMessageActions();
 
     $$(".tab").forEach(function (b) {
       b.addEventListener("click", function () { switchTab(b.getAttribute("data-tab")); });

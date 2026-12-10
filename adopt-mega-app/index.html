@@ -37,6 +37,9 @@
     <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
     <symbol id="i-megaphone" viewBox="0 0 24 24"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></symbol>
     <symbol id="i-hash" viewBox="0 0 24 24"><path d="M5 9h14M5 15h14M10 4 8 20M16 4l-2 16"/></symbol>
   </svg>
 
@@ -253,6 +256,32 @@
     </section>
 
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <div class="sheet-scrim" id="msgSheetScrim" hidden></div>
+    <div class="sheet" id="msgSheet" role="dialog" aria-modal="true" aria-labelledby="msgSheetTitle" hidden>
+      <div class="sheet-grab" aria-hidden="true"></div>
+      <p class="sheet-title" id="msgSheetTitle">Message</p>
+      <button class="sheet-item" type="button" data-msg-action="edit">
+        <svg class="ico"><use href="#i-edit"/></svg><span>Edit message</span>
+      </button>
+      <button class="sheet-item" type="button" data-msg-action="copy">
+        <svg class="ico"><use href="#i-copy"/></svg><span>Copy text</span>
+      </button>
+      <button class="sheet-item is-danger" type="button" data-msg-action="delete">
+        <svg class="ico"><use href="#i-trash"/></svg><span>Delete message</span>
+      </button>
+      <button class="sheet-item is-cancel" type="button" data-msg-action="cancel">Cancel</button>
+    </div>
+
+    <div class="sheet-scrim" id="editScrim" hidden></div>
+    <form class="sheet sheet-edit" id="editSheet" aria-labelledby="editTitle" hidden>
+      <p class="sheet-title" id="editTitle">Edit message</p>
+      <textarea class="sheet-input" id="editInput" rows="3" maxlength="2000"></textarea>
+      <div class="sheet-actions">
+        <button class="sheet-btn" type="button" data-msg-action="edit-cancel">Cancel</button>
+        <button class="sheet-btn is-primary" type="submit">Save</button>
+      </div>
+    </form>
   </div>
 
   <script>window.AMS_PUSH_SERVER = "https://adopt-mega-push.alband3000.workers.dev";</script>
