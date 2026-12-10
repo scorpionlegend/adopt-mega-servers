@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { useApp } from "../state/AppContext";
 import { Icon } from "./Icon";
-import { patchAccount, patchServer } from "../lib/api";
-import { SERVER_BADGES, type ServerBadge } from "../lib/types";
+import { patchAccount, patchServer, fetchAccount } from "../lib/api";
+import { SERVER_BADGES, type Account, type ServerBadge } from "../lib/types";
 
 function SaveRow({
   busy,
@@ -45,25 +45,51 @@ export function AccountSection() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
+  const [account, setAccount] = useState<Account | null>(null);
 
   useEffect(() => {
-    if (!auth) return;
-    setName(auth.email.split("@")[0]);
-    setEmail(auth.email);
+    if (!auth) {
+      setAccount(null);
+      return;
+    }
+    let alive = true;
+    void fetchAccount(auth.token).then((a) => {
+      if (!alive) return;
+      if (a) {
+        setAccount(a);
+        setName(a.name || a.email.split("@")[0]);
+        setEmail(a.email);
+      } else {
+        setName(auth.email.split("@")[0]);
+        setEmail(auth.email);
+      }
+    });
+    return () => {
+      alive = false;
+    };
   }, [auth]);
 
-  const emailChanged = !!auth && email.trim().toLowerCase() !== auth.email.toLowerCase();
+  const emailChanged =
+    !!account && email.trim().toLowerCase() !== account.email.toLowerCase();
+  const nameChanged = !!account && name.trim() !== account.name;
   const changingPassword = newPassword.length > 0 || confirm.length > 0;
   const needsPassword = emailChanged || changingPassword;
   const mismatch = confirm.length > 0 && confirm !== newPassword;
   const tooShort = newPassword.length > 0 && newPassword.length < 8;
+  const dirty = nameChanged || emailChanged || changingPassword;
 
   async function save() {
     if (!auth) return;
     setError("");
     setSaved(false);
+    if (!dirty) {
+      setError("No changes to save");
+      return;
+    }
     setBusy(true);
-    const body: Record<string, unknown> = { name: name.trim(), email: email.trim() };
+    const body: Record<string, unknown> = {};
+    if (nameChanged) body.name = name.trim();
+    if (emailChanged) body.email = email.trim();
     if (needsPassword) body.currentPassword = currentPassword;
     if (changingPassword) body.newPassword = newPassword;
     const res = await patchAccount(auth.token, body);
@@ -76,6 +102,11 @@ export function AccountSection() {
     setCurrentPassword("");
     setNewPassword("");
     setConfirm("");
+    if (res.data && res.data.name) {
+      setAccount((prev) =>
+        prev ? { ...prev, name: res.data.name, email: res.data.email || prev.email } : prev
+      );
+    }
     toast("Profile saved");
   }
 
@@ -128,17 +159,15 @@ export function AccountSection() {
             placeholder="Repeat the new password"
           />
         </label>
-        {needsPassword ? (
-          <label className="field">
-            <span>Current password</span>
-            <input
-              value={currentPassword}
-              type="password"
-              onChange={(e) => setCurrentPassword(e.target.value)}
-              placeholder="Required to change email or password"
-            />
-          </label>
-        ) : null}
+        <label className="field">
+          <span>Current password</span>
+          <input
+            value={currentPassword}
+            type="password"
+            onChange={(e) => setCurrentPassword(e.target.value)}
+            placeholder="Required to change email or password"
+          />
+        </label>
         {mismatch ? <p className="save-err">Passwords do not match</p> : null}
         {tooShort ? <p className="save-err">New password must be at least 8 characters</p> : null}
         <SaveRow

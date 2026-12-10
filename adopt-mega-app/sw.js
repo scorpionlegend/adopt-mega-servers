@@ -1,4 +1,4 @@
-const CACHE = "ams-app-v42";
+const CACHE = "ams-app-v43";
 // Push server base URL, passed on the service worker script URL at registration.
 const PUSH_ENDPOINT = (() => {
   try {
@@ -9,7 +9,7 @@ const PUSH_ENDPOINT = (() => {
 })();
 // Replaced at build time with the real emitted filenames. Bundle names are
 // content-hashed, so this list cannot be written by hand.
-const SHELL = ["./","CNAME","assets/icon.png","assets/index-DFnfWJob.css","assets/index-agDMM91y.js","assets/logo.png","icons/apple-touch-icon.png","icons/icon-192.png","icons/icon-512.png","icons/icon-maskable-512.png","icons/logo-heart-paw.png","index.html","manifest.webmanifest"];
+const SHELL = ["./","CNAME","assets/icon.png","assets/index-BNiABN3R.js","assets/index-DFnfWJob.css","assets/logo.png","icons/apple-touch-icon.png","icons/icon-192.png","icons/icon-512.png","icons/icon-maskable-512.png","icons/logo-heart-paw.png","index.html","manifest.webmanifest"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

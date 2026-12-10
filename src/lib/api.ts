@@ -1,3 +1,5 @@
+import type { Account } from "./types";
+
 declare global {
   interface Window {
     AMS_PUSH_SERVER?: string;
@@ -93,6 +95,21 @@ async function saveJson(path: string, body: unknown, token: string): Promise<Sav
 
 export function patchAccount(token: string, body: Record<string, unknown>): Promise<SaveResult> {
   return saveJson("/account", body, token);
+}
+
+export async function fetchAccount(token: string): Promise<Account | null> {
+  if (!apiBase() || !token) return null;
+  try {
+    const r = await fetch(apiBase() + "/account", {
+      headers: { Authorization: "Bearer " + token },
+    });
+    if (!r.ok) return null;
+    const data = await r.json();
+    if (!data || !data.email) return null;
+    return data as Account;
+  } catch {
+    return null;
+  }
 }
 
 export function patchServer(token: string, id: string, body: Record<string, unknown>): Promise<SaveResult> {
