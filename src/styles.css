@@ -998,3 +998,30 @@ body {
 .field input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 .login-err { min-height: 18px; margin: 0; font-size: 13px; color: #ff6b6b; }
 .login-submit { width: auto; align-self: flex-start; }
+
+.row-static { cursor: default; }
+.form-body { display: flex; flex-direction: column; gap: 12px; padding: 14px 16px 16px; }
+.field textarea, .field select {
+  width: 100%; padding: 12px 14px; border-radius: 12px;
+  border: 1px solid var(--card-2); background: var(--card);
+  color: inherit; font-size: 15px; font-family: inherit; resize: vertical;
+}
+.field textarea:focus, .field select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.counter { font-size: 11px; font-style: normal; color: var(--muted-2); text-align: right; }
+.save-row { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.save-err { margin: 0; font-size: 12px; color: #ff6b6b; }
+.save-ok { margin: 0; font-size: 12px; color: var(--accent); }
+.seg { display: flex; gap: 8px; }
+.seg-btn {
+  flex: 1; height: 38px; border-radius: 10px; cursor: pointer;
+  border: 1px solid var(--card-2); background: var(--card);
+  color: var(--muted); font-size: 13px; font-weight: 600; font-family: inherit;
+}
+.seg-btn.is-on { border-color: var(--accent); color: var(--accent); background: var(--card-2); }
+.badge-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.badge-chip {
+  height: 32px; padding: 0 12px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--card-2); background: var(--card);
+  color: var(--muted); font-size: 12px; font-weight: 600; font-family: inherit;
+}
+.badge-chip.is-on { border-color: var(--accent); color: #fff; background: var(--accent); }

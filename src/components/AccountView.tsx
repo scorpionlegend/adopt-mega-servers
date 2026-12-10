@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useApp } from "../state/AppContext";
 import { Icon } from "./Icon";
 import { PullIndicator, usePullToRefresh } from "./PullToRefresh";
+import { PasswordSection, ProfileSection, ServerDashboardSection } from "./AccountSections";
 import type { PrefKey } from "../lib/types";
 
 function Switch({
@@ -130,6 +131,10 @@ export function AccountView({ onSignIn }: { onSignIn: () => void }) {
           <span>Hosts</span>
         </div>
       </div>
+
+      <ProfileSection />
+      <PasswordSection />
+      <ServerDashboardSection />
 
       <section
         className={"thread" + (settingsOpen ? " is-open" : "")}

@@ -68,3 +68,33 @@ export function logoutRequest(token: string): Promise<unknown> {
     body: "{}",
   }).catch(() => undefined);
 }
+
+export interface SaveResult {
+  ok: boolean;
+  error?: string;
+  data?: any;
+}
+
+async function saveJson(path: string, body: unknown, token: string): Promise<SaveResult> {
+  if (!apiBase()) return { ok: false, error: "Push server not configured" };
+  try {
+    const r = await fetch(apiBase() + path, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+      body: JSON.stringify(body),
+    });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) return { ok: false, error: String(data.error || "Save failed") };
+    return { ok: true, data };
+  } catch {
+    return { ok: false, error: "Could not reach the server" };
+  }
+}
+
+export function patchAccount(token: string, body: Record<string, unknown>): Promise<SaveResult> {
+  return saveJson("/account", body, token);
+}
+
+export function patchServer(token: string, id: string, body: Record<string, unknown>): Promise<SaveResult> {
+  return saveJson("/servers/" + encodeURIComponent(id), body, token);
+}

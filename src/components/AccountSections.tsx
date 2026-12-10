@@ -1,0 +1,372 @@
+import { useEffect, useMemo, useState } from "react";
+import { useApp } from "../state/AppContext";
+import { Icon } from "./Icon";
+import { patchAccount, patchServer } from "../lib/api";
+import { SERVER_BADGES, type ServerBadge } from "../lib/types";
+
+function SaveRow({
+  busy,
+  disabled,
+  error,
+  saved,
+  onClick,
+  label = "Save Changes",
+}: {
+  busy: boolean;
+  disabled?: boolean;
+  error: string;
+  saved: boolean;
+  onClick: () => void;
+  label?: string;
+}) {
+  return (
+    <div className="save-row">
+      <button
+        className="btn btn-primary btn-sm"
+        type="button"
+        disabled={busy || disabled}
+        onClick={onClick}
+      >
+        {busy ? "Saving…" : label}
+      </button>
+      {error ? <p className="save-err">{error}</p> : null}
+      {!error && saved ? <p className="save-ok">Saved</p> : null}
+    </div>
+  );
+}
+
+export function ProfileSection() {
+  const { auth, toast } = useApp();
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    if (!auth) return;
+    setName(auth.email.split("@")[0]);
+    setEmail(auth.email);
+  }, [auth]);
+
+  const emailChanged = !!auth && email.trim().toLowerCase() !== auth.email.toLowerCase();
+  const needsPassword = emailChanged;
+
+  async function save() {
+    if (!auth) return;
+    setError("");
+    setSaved(false);
+    setBusy(true);
+    const body: Record<string, unknown> = { name: name.trim(), email: email.trim() };
+    if (needsPassword) body.currentPassword = currentPassword;
+    const res = await patchAccount(auth.token, body);
+    setBusy(false);
+    if (!res.ok) {
+      setError(res.error || "Save failed");
+      return;
+    }
+    setSaved(true);
+    setCurrentPassword("");
+    toast("Profile saved");
+  }
+
+  return (
+    <div className="group">
+      <div className="row row-static">
+        <span className="row-ico">
+          <Icon name="i-user" />
+        </span>
+        <div className="row-text">
+          <strong>Profile</strong>
+          <span>Your display name and email</span>
+        </div>
+      </div>
+      <div className="form-body">
+        <label className="field">
+          <span>Display name</span>
+          <input
+            value={name}
+            maxLength={60}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Your name"
+          />
+        </label>
+        <label className="field">
+          <span>Email</span>
+          <input
+            value={email}
+            type="email"
+            maxLength={120}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="you@example.com"
+          />
+        </label>
+        {needsPassword ? (
+          <label className="field">
+            <span>Current password</span>
+            <input
+              value={currentPassword}
+              type="password"
+              onChange={(e) => setCurrentPassword(e.target.value)}
+              placeholder="Required to change your email"
+            />
+          </label>
+        ) : null}
+        <SaveRow
+          busy={busy}
+          disabled={!auth || !name.trim() || (needsPassword && !currentPassword)}
+          error={error}
+          saved={saved}
+          onClick={() => void save()}
+        />
+      </div>
+    </div>
+  );
+}
+
+export function PasswordSection() {
+  const { auth, toast } = useApp();
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [saved, setSaved] = useState(false);
+
+  const mismatch = confirm.length > 0 && confirm !== newPassword;
+  const tooShort = newPassword.length > 0 && newPassword.length < 8;
+
+  async function save() {
+    if (!auth) return;
+    setError("");
+    setSaved(false);
+    setBusy(true);
+    const res = await patchAccount(auth.token, { currentPassword, newPassword });
+    setBusy(false);
+    if (!res.ok) {
+      setError(res.error || "Save failed");
+      return;
+    }
+    setSaved(true);
+    setCurrentPassword("");
+    setNewPassword("");
+    setConfirm("");
+    toast("Password changed");
+  }
+
+  return (
+    <div className="group">
+      <div className="row row-static">
+        <span className="row-ico">
+          <Icon name="i-shield" />
+        </span>
+        <div className="row-text">
+          <strong>Change Password</strong>
+          <span>At least 8 characters</span>
+        </div>
+      </div>
+      <div className="form-body">
+        <label className="field">
+          <span>Current password</span>
+          <input
+            value={currentPassword}
+            type="password"
+            onChange={(e) => setCurrentPassword(e.target.value)}
+            placeholder="Your current password"
+          />
+        </label>
+        <label className="field">
+          <span>New password</span>
+          <input
+            value={newPassword}
+            type="password"
+            onChange={(e) => setNewPassword(e.target.value)}
+            placeholder="At least 8 characters"
+          />
+        </label>
+        <label className="field">
+          <span>Confirm new password</span>
+          <input
+            value={confirm}
+            type="password"
+            onChange={(e) => setConfirm(e.target.value)}
+            placeholder="Repeat the new password"
+          />
+        </label>
+        {mismatch ? <p className="save-err">Passwords do not match</p> : null}
+        {tooShort ? <p className="save-err">New password must be at least 8 characters</p> : null}
+        <SaveRow
+          busy={busy}
+          disabled={
+            !auth ||
+            !currentPassword ||
+            newPassword.length < 8 ||
+            confirm !== newPassword
+          }
+          error={error}
+          saved={saved}
+          onClick={() => void save()}
+        />
+      </div>
+    </div>
+  );
+}
+
+export function ServerDashboardSection() {
+  const { auth, servers, meId, loadServers, toast } = useApp();
+  const mine = useMemo(
+    () => servers.filter((s) => meId && s.host && s.host.id === meId),
+    [servers, meId]
+  );
+  const [selected, setSelected] = useState("");
+  const server = mine.filter((s) => s.id === selected)[0] || mine[0];
+
+  const [link, setLink] = useState("");
+  const [description, setDescription] = useState("");
+  const [status, setStatus] = useState<"ONLINE" | "OFFLINE">("OFFLINE");
+  const [badges, setBadges] = useState<ServerBadge[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    if (!server) return;
+    setSelected(server.id);
+    setLink(server.robloxLink || "");
+    setDescription(server.description || "");
+    setStatus(server.status === "ONLINE" ? "ONLINE" : "OFFLINE");
+    setBadges((server.badges || []) as ServerBadge[]);
+    setError("");
+    setSaved(false);
+  }, [server?.id, server?.robloxLink, server?.description, server?.status, server?.badges]);
+
+  if (!mine.length) return null;
+
+  function toggleBadge(id: ServerBadge) {
+    setBadges((prev) => (prev.indexOf(id) > -1 ? prev.filter((b) => b !== id) : prev.concat(id)));
+  }
+
+  async function save() {
+    if (!auth || !server) return;
+    setError("");
+    setSaved(false);
+    setBusy(true);
+    const res = await patchServer(auth.token, server.id, {
+      robloxLink: link.trim(),
+      description,
+      status,
+      badges,
+    });
+    setBusy(false);
+    if (!res.ok) {
+      setError(res.error || "Save failed");
+      return;
+    }
+    setSaved(true);
+    toast("Server saved");
+    await loadServers();
+  }
+
+  return (
+    <div className="group">
+      <div className="row row-static">
+        <span className="row-ico">
+          <Icon name="i-server" />
+        </span>
+        <div className="row-text">
+          <strong>Server dashboard</strong>
+          <span>{mine.length === 1 ? "Your server" : mine.length + " servers"}</span>
+        </div>
+      </div>
+      <div className="form-body">
+        {mine.length > 1 ? (
+          <label className="field">
+            <span>Server</span>
+            <select value={server ? server.id : ""} onChange={(e) => setSelected(e.target.value)}>
+              {mine.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.serverNumber ? "Server " + s.serverNumber : s.id}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
+
+        <label className="field">
+          <span>Server link</span>
+          <input
+            value={link}
+            onChange={(e) => setLink(e.target.value)}
+            placeholder="https://www.roblox.com/share?code=..."
+          />
+        </label>
+
+        <label className="field">
+          <span>Description</span>
+          <textarea
+            value={description}
+            maxLength={280}
+            rows={3}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder="Tell players what your server is about"
+          />
+          <em className="counter">
+            {description.length}/280
+          </em>
+        </label>
+
+        <div className="field">
+          <span>Status</span>
+          <div className="seg">
+            <button
+              type="button"
+              className={"seg-btn" + (status === "ONLINE" ? " is-on" : "")}
+              aria-pressed={status === "ONLINE"}
+              onClick={() => setStatus("ONLINE")}
+            >
+              Online
+            </button>
+            <button
+              type="button"
+              className={"seg-btn" + (status === "OFFLINE" ? " is-on" : "")}
+              aria-pressed={status === "OFFLINE"}
+              onClick={() => setStatus("OFFLINE")}
+            >
+              Offline
+            </button>
+          </div>
+        </div>
+
+        <div className="field">
+          <span>Badges</span>
+          <div className="badge-row">
+            {SERVER_BADGES.map((b) => (
+              <button
+                key={b.id}
+                type="button"
+                className={"badge-chip" + (badges.indexOf(b.id) > -1 ? " is-on" : "")}
+                aria-pressed={badges.indexOf(b.id) > -1}
+                title={b.description}
+                onClick={() => toggleBadge(b.id)}
+              >
+                {b.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <SaveRow
+          busy={busy}
+          disabled={!auth || (status === "ONLINE" && !link.trim())}
+          error={error}
+          saved={saved}
+          onClick={() => void save()}
+        />
+        {status === "ONLINE" && !link.trim() ? (
+          <p className="save-err">Add your server link before setting the server online</p>
+        ) : null}
+      </div>
+    </div>
+  );
+}

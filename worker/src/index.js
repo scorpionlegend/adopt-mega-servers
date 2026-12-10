@@ -226,7 +226,7 @@ export default {
           description: s.description || null,
           status: s.status,
           badges: Array.isArray(s.badges) ? s.badges : [],
-          host: s.host && s.host.name ? { name: s.host.name } : null
+          host: s.host && s.host.name ? { name: s.host.name, id: s.host.id || null } : null
         }));
         return json({ servers, fetchedAt: new Date().toISOString() });
       } catch (e) {
@@ -291,6 +291,40 @@ export default {
           "Cache-Control": "private, max-age=300",
           ...CORS
         }
+      });
+    }
+
+    // Read-through proxy for the website's account self-editing.
+    if (url.pathname === "/account") {
+      const sess = await sessionOf(env, request, url);
+      if (!sess) return json({ error: "unauthorized" }, 401);
+      const init = { method: request.method, headers: { Cookie: sess.cookie, Accept: "application/json" } };
+      if (request.method === "PATCH") {
+        init.headers["Content-Type"] = "application/json";
+        init.body = await request.text();
+      }
+      const res = await fetch(SITE + "/api/account", init);
+      const text = await res.text();
+      return new Response(text, {
+        status: res.status,
+        headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...CORS }
+      });
+    }
+
+    // Read-through proxy for updating a server (host dashboard).
+    if (url.pathname.startsWith("/servers/") && request.method === "PATCH") {
+      const sess = await sessionOf(env, request, url);
+      if (!sess) return json({ error: "unauthorized" }, 401);
+      const rest = url.pathname.slice("/servers".length);
+      const res = await fetch(SITE + "/api/servers" + rest, {
+        method: "PATCH",
+        headers: { Cookie: sess.cookie, Accept: "application/json", "Content-Type": "application/json" },
+        body: await request.text()
+      });
+      const text = await res.text();
+      return new Response(text, {
+        status: res.status,
+        headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...CORS }
       });
     }
 
