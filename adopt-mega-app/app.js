@@ -1219,19 +1219,61 @@
     el.hidden = false;
   }
 
-  function refreshThread() {
+  function refreshThread(silent) {
     var t = state.threads.filter(function (x) { return x.id === state.activeThread; })[0];
     if (!t || !t.remoteId || !state.auth) return Promise.resolve();
     return apiFetch("/messages/" + encodeURIComponent(t.remoteId))
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (body) {
         if (!body || state.activeThread !== t.id) return;
-        t.messages = normalizeMessages(body, state.meId);
+        var next = normalizeMessages(body, state.meId);
+        if (silent && messageSignature(next) === messageSignature(t.messages)) return;
+        t.messages = next;
         renderMessages(t);
         renderThreads();
-        markThreadUpdated();
+        if (!silent) markThreadUpdated();
       })
       .catch(function () {});
+  }
+
+  function messageSignature(list) {
+    return list.map(function (m) { return m.id + ":" + m.text; }).join("|");
+  }
+
+  /* ---------------- live sync ---------------- */
+  var SYNC_MS = 15000;
+  var syncTimer = null;
+
+  function messagesTabActive() {
+    var v = $('.view[data-view="messages"]');
+    return !!(v && v.classList.contains("is-active"));
+  }
+
+  function syncTick() {
+    if (document.hidden || !state.auth || !messagesTabActive()) return Promise.resolve();
+    var openId = state.activeThread;
+    var keep = null;
+    if (openId) {
+      var cur = state.threads.filter(function (x) { return x.id === openId; })[0];
+      if (cur) keep = cur.messages;
+    }
+    return loadMessages()
+      .then(function () {
+        if (!openId) return;
+        var now = state.threads.filter(function (x) { return x.id === openId; })[0];
+        if (now && keep) now.messages = keep;
+        return refreshThread(true);
+      })
+      .catch(function () {});
+  }
+
+  function startMessageSync() {
+    if (syncTimer) clearInterval(syncTimer);
+    syncTimer = setInterval(syncTick, SYNC_MS);
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden) syncTick();
+    });
+    window.addEventListener("focus", syncTick);
   }
 
   function attachPull(el, ind, label, onRefresh) {
@@ -1383,6 +1425,7 @@
     loadServers();
     wirePullToRefresh();
     wireMessageActions();
+    startMessageSync();
 
     $$(".tab").forEach(function (b) {
       b.addEventListener("click", function () { switchTab(b.getAttribute("data-tab")); });
