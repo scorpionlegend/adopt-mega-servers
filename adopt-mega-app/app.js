@@ -906,6 +906,7 @@
   }
 
   function closeThread() {
+    closePost();
     var overlay = $("#thread");
     overlay.classList.remove("is-open");
     overlay.setAttribute("aria-hidden", "true");
@@ -974,8 +975,130 @@
       meta.appendChild(replies);
       card.appendChild(meta);
 
+      card.setAttribute("role", "button");
+      card.setAttribute("tabindex", "0");
+      card.addEventListener("click", function () { openPost(p.id); });
+      card.addEventListener("keydown", function (ev) {
+        if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); openPost(p.id); }
+      });
+
       body.appendChild(card);
     });
+  }
+
+  function openPost(postId) {
+    var t = state.threads.filter(function (x) { return x.id === state.activeThread; })[0];
+    if (!t || !t.remoteId) return;
+    var gid = t.remoteId.replace(/^g-/, "");
+    state.activePost = postId;
+    $("#postTitle").textContent = "Post";
+    $("#postSub").textContent = t.name;
+    var body = $("#postBody");
+    body.innerHTML = '<div class="empty"><strong>Loading</strong>Fetching this post.</div>';
+    var ov = $("#post");
+    ov.classList.add("is-open");
+    ov.setAttribute("aria-hidden", "false");
+    apiFetch("/forums/" + encodeURIComponent(gid) + "/posts/" + encodeURIComponent(postId))
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (payload) {
+        if (state.activePost !== postId) return;
+        if (!payload) {
+          body.innerHTML = '<div class="empty"><strong>Could not load</strong>This post is unavailable.</div>';
+          return;
+        }
+        renderPostDetail(payload, t);
+      })
+      .catch(function () {
+        if (state.activePost !== postId) return;
+        body.innerHTML = '<div class="empty"><strong>Could not load</strong>Check your connection and try again.</div>';
+      });
+  }
+
+  function closePost() {
+    var ov = $("#post");
+    ov.classList.remove("is-open");
+    ov.setAttribute("aria-hidden", "true");
+    state.activePost = null;
+  }
+
+  function renderPostDetail(payload, t) {
+    var body = $("#postBody");
+    body.innerHTML = "";
+    var p = (payload && (payload.post || payload)) || {};
+    var replies = payload && (payload.replies || payload.comments || payload.children || payload.messages || payload.posts);
+    var list = Array.isArray(replies) ? replies : [];
+
+    var wrap = document.createElement("div");
+    wrap.className = "post-detail";
+
+    var title = document.createElement("div");
+    title.className = "post-detail-title";
+    title.textContent = String(p.title || p.name || "(untitled post)");
+    wrap.appendChild(title);
+
+    var tags = p.tags || p.labels || [];
+    if (Array.isArray(tags) && tags.length) {
+      var tagRow = document.createElement("div");
+      tagRow.className = "post-tags";
+      tags.forEach(function (g) {
+        var name = String((g && g.name) || g || "");
+        if (!name) return;
+        var tag = document.createElement("span");
+        tag.className = "post-tag";
+        tag.textContent = name;
+        tagRow.appendChild(tag);
+      });
+      wrap.appendChild(tagRow);
+    }
+
+    var author = p.author || p.sender || p.user || {};
+    var meta = document.createElement("div");
+    meta.className = "post-meta";
+    var who = document.createElement("strong");
+    who.textContent = String(author.name || author.username || p.authorName || "Them");
+    var time = document.createElement("time");
+    time.textContent = timeLabel(p.createdAt || p.created_at || Date.now());
+    meta.appendChild(who);
+    meta.appendChild(time);
+    wrap.appendChild(meta);
+
+    var text = String(p.body || p.content || p.text || "");
+    if (text) {
+      var textEl = document.createElement("div");
+      textEl.className = "post-detail-body";
+      appendLinkified(textEl, text);
+      wrap.appendChild(textEl);
+    }
+
+    if (list.length) {
+      var div = document.createElement("div");
+      div.className = "divider";
+      div.textContent = list.length === 1 ? "1 reply" : list.length + " replies";
+      wrap.appendChild(div);
+      list.forEach(function (r) {
+        var ra = r.author || r.sender || r.user || {};
+        var row = document.createElement("div");
+        row.className = "post-reply";
+        var head = document.createElement("div");
+        head.className = "post-reply-head";
+        var rn = document.createElement("strong");
+        rn.textContent = String(ra.name || ra.username || r.authorName || "Them");
+        var rt = document.createElement("time");
+        rt.textContent = timeLabel(r.createdAt || r.created_at || Date.now());
+        head.appendChild(rn);
+        head.appendChild(rt);
+        var rb = document.createElement("div");
+        rb.className = "post-reply-body";
+        appendLinkified(rb, String(r.body || r.content || r.text || ""));
+        row.appendChild(head);
+        row.appendChild(rb);
+        wrap.appendChild(row);
+      });
+    }
+
+    body.appendChild(wrap);
+    $("#postTitle").textContent = String(p.title || p.name || "Post");
+    $("#postSub").textContent = t.name;
   }
 
   function renderMessages(t) {
@@ -1566,6 +1689,7 @@
     });
 
     $("#threadBack").addEventListener("click", closeThread);
+    $("#postBack").addEventListener("click", closePost);
     $("#composer").addEventListener("submit", function (e) {
       e.preventDefault();
       var input = $("#composerInput");
