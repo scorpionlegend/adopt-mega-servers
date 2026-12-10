@@ -649,6 +649,29 @@ body {
 }
 .divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: var(--border); }
 
+.post-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 11px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+}
+.post-title { color: var(--text); font-weight: 600; font-size: 14px; line-height: 1.35; }
+.post-tags { display: flex; flex-wrap: wrap; gap: 5px; }
+.post-tag {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--card-2);
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.post-meta { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 11px; }
+.post-meta strong { color: var(--text); font-weight: 600; }
+.post-replies { margin-left: auto; }
 .msg { display: flex; gap: 9px; max-width: 88%; }
 .msg .avatar { width: 32px; height: 32px; border-radius: 10px; font-size: 12px; }
 .msg .avatar.role-admin { background: linear-gradient(135deg, #ffa24c, #e8450a); color: #fff; }

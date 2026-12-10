@@ -363,12 +363,16 @@
   // The website renders each row from sender.name, sender.role and the
   // announcement flag, so those are carried through here.
   function normalizeMessages(payload, meId) {
-    var list = (payload && payload.messages) || [];
+    var list = (payload && (payload.messages || payload.posts)) || [];
     if (!Array.isArray(list)) return [];
     return list.map(function (m, i) {
       var sender = m.sender || {};
       var role = String(sender.role || "USER").toUpperCase();
       var ann = m.announcement;
+      var tags = Array.isArray(m.tags) ? m.tags : [];
+      var replies = m.replyCount != null ? m.replyCount
+        : m.replies != null ? m.replies
+        : (m._count && m._count.replies) || 0;
       return {
         id: String(m.id || "m" + i),
         author: String(sender.name || "Them"),
@@ -377,6 +381,9 @@
         command: ann && typeof ann === "object" ? String(ann.command || "") : "",
         mine: !!(meId && m.senderId === meId),
         text: String(m.body || ""),
+        title: String(m.title || ""),
+        tags: tags.map(function (g) { return String((g && g.name) || g || ""); }).filter(Boolean),
+        replies: Number(replies) || 0,
         ts: m.createdAt || Date.now()
       };
     });
@@ -895,14 +902,60 @@
     if (last < text.length) parent.appendChild(document.createTextNode(text.slice(last)));
   }
 
+  function renderPosts(t, body) {
+    t.messages.forEach(function (p) {
+      var card = document.createElement("div");
+      card.className = "post-card";
+
+      var title = document.createElement("div");
+      title.className = "post-title";
+      title.textContent = p.title || p.text || "(untitled post)";
+      card.appendChild(title);
+
+      if (p.tags.length) {
+        var tagRow = document.createElement("div");
+        tagRow.className = "post-tags";
+        p.tags.forEach(function (name) {
+          var tag = document.createElement("span");
+          tag.className = "post-tag";
+          tag.textContent = name;
+          tagRow.appendChild(tag);
+        });
+        card.appendChild(tagRow);
+      }
+
+      var meta = document.createElement("div");
+      meta.className = "post-meta";
+      var who = document.createElement("strong");
+      who.textContent = p.mine ? "You" : p.author;
+      var time = document.createElement("time");
+      time.textContent = timeLabel(p.ts);
+      var replies = document.createElement("span");
+      replies.className = "post-replies";
+      replies.textContent = p.replies + (p.replies === 1 ? " reply" : " replies");
+      meta.appendChild(who);
+      meta.appendChild(time);
+      meta.appendChild(replies);
+      card.appendChild(meta);
+
+      body.appendChild(card);
+    });
+  }
+
   function renderMessages(t) {
     var body = $("#threadBody");
     body.innerHTML = "";
     if (!t.messages.length) {
       var empty = document.createElement("div");
       empty.className = "empty";
-      empty.innerHTML = "<strong>No messages yet</strong>Say hello to start the conversation.";
+      empty.innerHTML = t.chanKind === "FORUM"
+        ? "<strong>No posts yet</strong>Start the first post in this forum."
+        : "<strong>No messages yet</strong>Say hello to start the conversation.";
       body.appendChild(empty);
+      return;
+    }
+    if (t.chanKind === "FORUM") {
+      renderPosts(t, body);
       return;
     }
     var lastDay = null;
