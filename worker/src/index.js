@@ -275,7 +275,9 @@ export default {
     }
 
     // Ephemeral typing state in KV with a short TTL. The website has no typing
-    // endpoint, so this covers app-to-app typing only.
+    // endpoint, so this covers app-to-app typing only. One key per thread keeps
+    // reads read-after-write consistent; KV list() is eventually consistent and
+    // would make a 3s indicator lag.
     if (url.pathname === "/typing" && request.method === "POST") {
       const sess = await sessionOf(env, request, url);
       if (!sess) return json({ error: "unauthorized" }, 401);
@@ -288,9 +290,21 @@ export default {
       const thread = String((body && body.thread) || "").slice(0, 120);
       const name = String((body && body.name) || "").slice(0, 60);
       if (!thread) return json({ error: "thread required" }, 400);
-      await env.SUBS.put("typing:" + thread + ":" + sess.email, name || sess.email, {
-        expirationTtl: 8
-      });
+      const key = "typing:" + thread;
+      let map = {};
+      try {
+        map = JSON.parse((await env.SUBS.get(key)) || "{}") || {};
+      } catch {
+        map = {};
+      }
+      const now = Date.now();
+      const next = {};
+      for (const k of Object.keys(map)) {
+        const v = map[k];
+        if (v && now - Number(v.ts || 0) < 8000) next[k] = v;
+      }
+      next[sess.email] = { name: name || sess.email, ts: now };
+      await env.SUBS.put(key, JSON.stringify(next), { expirationTtl: 60 });
       return json({ ok: true });
     }
 
@@ -299,13 +313,18 @@ export default {
       if (!sess) return json({ error: "unauthorized" }, 401);
       const thread = String(url.searchParams.get("thread") || "").slice(0, 120);
       if (!thread) return json({ names: [] });
-      const prefix = "typing:" + thread + ":";
-      const list = await env.SUBS.list({ prefix });
+      let map = {};
+      try {
+        map = JSON.parse((await env.SUBS.get("typing:" + thread)) || "{}") || {};
+      } catch {
+        map = {};
+      }
+      const now = Date.now();
       const names = [];
-      for (const k of list.keys) {
-        if (k.name.slice(prefix.length) === sess.email) continue;
-        const v = await env.SUBS.get(k.name);
-        if (v) names.push(v);
+      for (const k of Object.keys(map)) {
+        if (k === sess.email) continue;
+        const v = map[k];
+        if (v && now - Number(v.ts || 0) < 8000 && v.name) names.push(String(v.name));
       }
       return json({ names });
     }
