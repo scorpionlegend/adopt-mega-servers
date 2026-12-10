@@ -1021,6 +1021,31 @@
     state.activePost = null;
   }
 
+  function sendReply(text) {
+    var t = state.threads.filter(function (x) { return x.id === state.activeThread; })[0];
+    var postId = state.activePost;
+    if (!t || !t.remoteId || !postId || !state.auth) return;
+    var gid = t.remoteId.replace(/^g-/, "");
+    var input = $("#postInput");
+    var btn = $("#postComposer .send-btn");
+    if (btn) btn.disabled = true;
+    apiFetch("/forums/" + encodeURIComponent(gid) + "/posts/" + encodeURIComponent(postId) + "/replies", {
+      method: "POST",
+      body: { body: text }
+    })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (saved) {
+        if (btn) btn.disabled = false;
+        if (!saved) return;
+        if (input) input.value = "";
+        if (state.activePost !== postId) return;
+        openPost(postId);
+      })
+      .catch(function () {
+        if (btn) btn.disabled = false;
+      });
+  }
+
   function renderPostDetail(payload, t) {
     var body = $("#postBody");
     body.innerHTML = "";
@@ -1690,6 +1715,13 @@
 
     $("#threadBack").addEventListener("click", closeThread);
     $("#postBack").addEventListener("click", closePost);
+    $("#postComposer").addEventListener("submit", function (e) {
+      e.preventDefault();
+      var input = $("#postInput");
+      var text = input.value.trim();
+      if (!text) return;
+      sendReply(text);
+    });
     $("#composer").addEventListener("submit", function (e) {
       e.preventDefault();
       var input = $("#composerInput");
