@@ -269,6 +269,25 @@ export default {
       });
     }
 
+    // Read-through proxy for the website's forum posts.
+    if (url.pathname.startsWith("/forums")) {
+      const sess = await sessionOf(env, request, url);
+      if (!sess) return json({ error: "unauthorized" }, 401);
+      const rest = url.pathname.slice("/forums".length) || "";
+      const target = SITE + "/api/forums" + rest + (url.search ? url.search.replace(/[?&]token=[^&]*/, "") : "");
+      const init = { method: request.method, headers: { Cookie: sess.cookie, Accept: "application/json" } };
+      if (request.method === "POST") {
+        init.headers["Content-Type"] = "application/json";
+        init.body = await request.text();
+      }
+      const res = await fetch(target, init);
+      const text = await res.text();
+      return new Response(text, {
+        status: res.status,
+        headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...CORS }
+      });
+    }
+
     if (url.pathname === "/subscribe" && request.method === "POST") {
       let body;
       try {
