@@ -331,6 +331,7 @@
         kind: "dm",
         name: String(c.name || "Conversation"),
         sub: "Direct message",
+        role: String(c.role || "USER").toUpperCase(),
         unread: Number(c.unread || 0) || 0,
         messages: preview(c.lastMessage, c.name)
       });
@@ -761,12 +762,22 @@
 
     var info = document.createElement("div");
     info.className = "thread-info";
+    var nameRow = document.createElement("div");
+    nameRow.className = "thread-name-row";
     var name = document.createElement("strong");
     name.textContent = (t.kind === "channel" ? "#" : "") + t.name;
+    nameRow.appendChild(name);
+    if (t.kind === "dm") {
+      var role = String(t.role || "USER").toUpperCase();
+      var rb = document.createElement("span");
+      rb.className = "role-badge " + role.toLowerCase();
+      rb.textContent = role === "ADMIN" ? "Admin" : role === "HOST" ? "Host" : "User";
+      nameRow.appendChild(rb);
+    }
     var last = document.createElement("span");
     var lm = t.messages[t.messages.length - 1];
     last.textContent = lm ? lm.author + ": " + lm.text.replace(/\n/g, " ") : "No messages yet";
-    info.appendChild(name);
+    info.appendChild(nameRow);
     info.appendChild(last);
 
     row.appendChild(av);
