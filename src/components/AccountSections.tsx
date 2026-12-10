@@ -35,11 +35,13 @@ function SaveRow({
   );
 }
 
-export function ProfileSection() {
+export function AccountSection() {
   const { auth, toast } = useApp();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
@@ -51,7 +53,10 @@ export function ProfileSection() {
   }, [auth]);
 
   const emailChanged = !!auth && email.trim().toLowerCase() !== auth.email.toLowerCase();
-  const needsPassword = emailChanged;
+  const changingPassword = newPassword.length > 0 || confirm.length > 0;
+  const needsPassword = emailChanged || changingPassword;
+  const mismatch = confirm.length > 0 && confirm !== newPassword;
+  const tooShort = newPassword.length > 0 && newPassword.length < 8;
 
   async function save() {
     if (!auth) return;
@@ -60,6 +65,7 @@ export function ProfileSection() {
     setBusy(true);
     const body: Record<string, unknown> = { name: name.trim(), email: email.trim() };
     if (needsPassword) body.currentPassword = currentPassword;
+    if (changingPassword) body.newPassword = newPassword;
     const res = await patchAccount(auth.token, body);
     setBusy(false);
     if (!res.ok) {
@@ -68,6 +74,8 @@ export function ProfileSection() {
     }
     setSaved(true);
     setCurrentPassword("");
+    setNewPassword("");
+    setConfirm("");
     toast("Profile saved");
   }
 
@@ -79,7 +87,7 @@ export function ProfileSection() {
         </span>
         <div className="row-text">
           <strong>Profile</strong>
-          <span>Your display name and email</span>
+          <span>Your name, email and password</span>
         </div>
       </div>
       <div className="form-body">
@@ -102,87 +110,13 @@ export function ProfileSection() {
             placeholder="you@example.com"
           />
         </label>
-        {needsPassword ? (
-          <label className="field">
-            <span>Current password</span>
-            <input
-              value={currentPassword}
-              type="password"
-              onChange={(e) => setCurrentPassword(e.target.value)}
-              placeholder="Required to change your email"
-            />
-          </label>
-        ) : null}
-        <SaveRow
-          busy={busy}
-          disabled={!auth || !name.trim() || (needsPassword && !currentPassword)}
-          error={error}
-          saved={saved}
-          onClick={() => void save()}
-        />
-      </div>
-    </div>
-  );
-}
-
-export function PasswordSection() {
-  const { auth, toast } = useApp();
-  const [currentPassword, setCurrentPassword] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-  const [confirm, setConfirm] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [saved, setSaved] = useState(false);
-
-  const mismatch = confirm.length > 0 && confirm !== newPassword;
-  const tooShort = newPassword.length > 0 && newPassword.length < 8;
-
-  async function save() {
-    if (!auth) return;
-    setError("");
-    setSaved(false);
-    setBusy(true);
-    const res = await patchAccount(auth.token, { currentPassword, newPassword });
-    setBusy(false);
-    if (!res.ok) {
-      setError(res.error || "Save failed");
-      return;
-    }
-    setSaved(true);
-    setCurrentPassword("");
-    setNewPassword("");
-    setConfirm("");
-    toast("Password changed");
-  }
-
-  return (
-    <div className="group">
-      <div className="row row-static">
-        <span className="row-ico">
-          <Icon name="i-shield" />
-        </span>
-        <div className="row-text">
-          <strong>Change Password</strong>
-          <span>At least 8 characters</span>
-        </div>
-      </div>
-      <div className="form-body">
-        <label className="field">
-          <span>Current password</span>
-          <input
-            value={currentPassword}
-            type="password"
-            onChange={(e) => setCurrentPassword(e.target.value)}
-            placeholder="Your current password"
-          />
-        </label>
         <label className="field">
           <span>New password</span>
           <input
             value={newPassword}
             type="password"
             onChange={(e) => setNewPassword(e.target.value)}
-            placeholder="At least 8 characters"
+            placeholder="Leave blank to keep your password"
           />
         </label>
         <label className="field">
@@ -194,15 +128,26 @@ export function PasswordSection() {
             placeholder="Repeat the new password"
           />
         </label>
+        {needsPassword ? (
+          <label className="field">
+            <span>Current password</span>
+            <input
+              value={currentPassword}
+              type="password"
+              onChange={(e) => setCurrentPassword(e.target.value)}
+              placeholder="Required to change email or password"
+            />
+          </label>
+        ) : null}
         {mismatch ? <p className="save-err">Passwords do not match</p> : null}
         {tooShort ? <p className="save-err">New password must be at least 8 characters</p> : null}
         <SaveRow
           busy={busy}
           disabled={
             !auth ||
-            !currentPassword ||
-            newPassword.length < 8 ||
-            confirm !== newPassword
+            !name.trim() ||
+            (needsPassword && !currentPassword) ||
+            (changingPassword && (newPassword.length < 8 || confirm !== newPassword))
           }
           error={error}
           saved={saved}

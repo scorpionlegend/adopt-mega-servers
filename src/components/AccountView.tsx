@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useApp } from "../state/AppContext";
 import { Icon } from "./Icon";
 import { PullIndicator, usePullToRefresh } from "./PullToRefresh";
-import { PasswordSection, ProfileSection, ServerDashboardSection } from "./AccountSections";
+import { AccountSection, ServerDashboardSection } from "./AccountSections";
 import type { PrefKey } from "../lib/types";
 
 function Switch({
@@ -132,8 +132,7 @@ export function AccountView({ onSignIn }: { onSignIn: () => void }) {
         </div>
       </div>
 
-      <ProfileSection />
-      <PasswordSection />
+      <AccountSection />
       <ServerDashboardSection />
 
       <section
