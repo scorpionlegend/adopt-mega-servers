@@ -332,7 +332,7 @@
         id: "site-g-" + g.id,
         remoteId: "g-" + g.id,
         kind: "channel",
-        chanKind: g.kind === "ANNOUNCEMENT" ? "ANNOUNCEMENT" : "TEXT",
+        chanKind: g.kind === "ANNOUNCEMENT" ? "ANNOUNCEMENT" : g.kind === "FORUM" ? "FORUM" : "TEXT",
         categoryId: g.categoryId ? String(g.categoryId) : "",
         name: String(g.name || "Channel"),
         sub: g.kind === "ANNOUNCEMENT" ? "Announcement" : "Channel",
@@ -781,7 +781,7 @@
     var av = document.createElement("div");
     av.className = "avatar" + (t.kind === "channel" ? " hash" : "");
     if (t.kind === "channel") {
-      var ico = t.chanKind === "ANNOUNCEMENT" ? "i-megaphone" : "i-hash";
+      var ico = t.chanKind === "ANNOUNCEMENT" ? "i-megaphone" : t.chanKind === "FORUM" ? "i-forum" : "i-hash";
       av.innerHTML = '<svg class="ico"><use href="#' + ico + '"/></svg>';
     } else {
       av.textContent = initials(t.name);
@@ -839,7 +839,7 @@
     var av = $("#threadAvatar");
     av.className = "avatar avatar-sm" + (t.kind === "channel" ? " hash" : "");
     av.innerHTML = t.kind === "channel"
-      ? '<svg class="ico"><use href="#i-hash"/></svg>'
+      ? '<svg class="ico"><use href="#' + (t.chanKind === "ANNOUNCEMENT" ? "i-megaphone" : t.chanKind === "FORUM" ? "i-forum" : "i-hash") + '"/></svg>'
       : "";
     if (t.kind !== "channel") av.textContent = initials(t.name);
 
