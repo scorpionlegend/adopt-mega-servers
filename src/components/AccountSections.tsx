@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "../state/AppContext";
 import { Icon } from "./Icon";
-import { patchAccount, patchServer, fetchAccount } from "../lib/api";
+import { apiBase, patchAccount, patchServer, fetchAccount, uploadAvatar, removeAvatar } from "../lib/api";
 import { SERVER_BADGES, type Account, type ServerBadge } from "../lib/types";
 
 function SaveRow({
@@ -47,6 +47,8 @@ export function AccountSection() {
   const [saved, setSaved] = useState(false);
   const [open, setOpen] = useState(true);
   const [account, setAccount] = useState<Account | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const fileRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (!auth) {
@@ -78,6 +80,40 @@ export function AccountSection() {
   const mismatch = confirm.length > 0 && confirm !== newPassword;
   const tooShort = newPassword.length > 0 && newPassword.length < 8;
   const dirty = nameChanged || emailChanged || changingPassword;
+
+  async function pickFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files && e.target.files[0];
+    if (!file || !auth) return;
+    setError("");
+    setSaved(false);
+    setUploading(true);
+    const res = await uploadAvatar(auth.token, file);
+    setUploading(false);
+    if (fileRef.current) fileRef.current.value = "";
+    if (!res.ok) {
+      setError(res.error || "Upload failed");
+      return;
+    }
+    const next = await fetchAccount(auth.token);
+    if (next) setAccount(next);
+    toast("Picture updated");
+  }
+
+  async function dropPicture() {
+    if (!auth) return;
+    setError("");
+    setSaved(false);
+    setUploading(true);
+    const res = await removeAvatar(auth.token);
+    setUploading(false);
+    if (!res.ok) {
+      setError(res.error || "Remove failed");
+      return;
+    }
+    const next = await fetchAccount(auth.token);
+    setAccount(next);
+    toast("Picture removed");
+  }
 
   async function save() {
     if (!auth) return;
@@ -130,6 +166,53 @@ export function AccountSection() {
       </button>
       {open ? (
       <div className="form-body">
+        <div className="avatar-row">
+          <div className="avatar avatar-lg">
+            {account && account.avatarVersion ? (
+              <img
+                src={
+                  apiBase() +
+                  "/profile-pictures/" +
+                  encodeURIComponent(account.id) +
+                  "?v=" +
+                  encodeURIComponent(account.avatarVersion) +
+                  "&token=" +
+                  encodeURIComponent(auth ? auth.token : "")
+                }
+                alt=""
+              />
+            ) : (
+              <Icon name="i-user" />
+            )}
+          </div>
+          <div className="avatar-actions">
+            <button
+              className="btn btn-ghost btn-sm"
+              type="button"
+              disabled={uploading || !auth}
+              onClick={() => fileRef.current?.click()}
+            >
+              {uploading ? "Uploading…" : "Change picture"}
+            </button>
+            {account && account.avatarVersion ? (
+              <button
+                className="btn btn-ghost btn-sm"
+                type="button"
+                disabled={uploading}
+                onClick={() => void dropPicture()}
+              >
+                Remove
+              </button>
+            ) : null}
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              hidden
+              onChange={(e) => void pickFile(e)}
+            />
+          </div>
+        </div>
         <label className="field">
           <span>Display name</span>
           <input

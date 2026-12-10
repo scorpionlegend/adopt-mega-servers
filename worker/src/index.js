@@ -294,6 +294,26 @@ export default {
       });
     }
 
+    // Read-through proxy for profile picture upload and removal.
+    if (url.pathname === "/account/picture") {
+      const sess = await sessionOf(env, request, url);
+      if (!sess) return json({ error: "unauthorized" }, 401);
+      const init = {
+        method: request.method,
+        headers: { Cookie: sess.cookie, Accept: "application/json" }
+      };
+      if (request.method === "POST") {
+        init.headers["Content-Type"] = request.headers.get("Content-Type") || "";
+        init.body = await request.arrayBuffer();
+      }
+      const res = await fetch(SITE + "/api/account/picture", init);
+      const text = await res.text();
+      return new Response(text, {
+        status: res.status,
+        headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...CORS }
+      });
+    }
+
     // Read-through proxy for the website's account self-editing.
     if (url.pathname === "/account") {
       const sess = await sessionOf(env, request, url);

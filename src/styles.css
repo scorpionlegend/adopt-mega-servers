@@ -1003,6 +1003,8 @@ body {
 
 .row-static { cursor: default; }
 .row-chev.is-open { transform: rotate(90deg); }
+.avatar-row { display: flex; align-items: center; gap: 12px; }
+.avatar-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .form-body { display: flex; flex-direction: column; gap: 12px; padding: 14px 16px 16px; }
 .field textarea, .field select {
   width: 100%; padding: 12px 14px; border-radius: 12px;

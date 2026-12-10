@@ -97,8 +97,7 @@ export function patchAccount(token: string, body: Record<string, unknown>): Prom
   return saveJson("/account", body, token);
 }
 
-export async function fetchAccount(token: string): Promise<Account | null> {
-  if (!apiBase() || !token) return null;
+export async function fetchAccount(token: string): Promise<Account | null> {  if (!apiBase() || !token) return null;
   try {
     const r = await fetch(apiBase() + "/account", {
       headers: { Authorization: "Bearer " + token },
@@ -114,4 +113,37 @@ export async function fetchAccount(token: string): Promise<Account | null> {
 
 export function patchServer(token: string, id: string, body: Record<string, unknown>): Promise<SaveResult> {
   return saveJson("/servers/" + encodeURIComponent(id), body, token);
+}
+
+export async function uploadAvatar(token: string, file: File): Promise<SaveResult> {
+  if (!apiBase()) return { ok: false, error: "Push server not configured" };
+  try {
+    const form = new FormData();
+    form.append("file", file);
+    const r = await fetch(apiBase() + "/account/picture", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + token },
+      body: form,
+    });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) return { ok: false, error: String(data.error || "Upload failed") };
+    return { ok: true, data };
+  } catch {
+    return { ok: false, error: "Could not reach the server" };
+  }
+}
+
+export async function removeAvatar(token: string): Promise<SaveResult> {
+  if (!apiBase()) return { ok: false, error: "Push server not configured" };
+  try {
+    const r = await fetch(apiBase() + "/account/picture", {
+      method: "DELETE",
+      headers: { Authorization: "Bearer " + token },
+    });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) return { ok: false, error: String(data.error || "Remove failed") };
+    return { ok: true, data };
+  } catch {
+    return { ok: false, error: "Could not reach the server" };
+  }
 }
