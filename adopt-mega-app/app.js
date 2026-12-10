@@ -348,11 +348,13 @@
     return list.map(function (m, i) {
       var sender = m.sender || {};
       var role = String(sender.role || "USER").toUpperCase();
+      var ann = m.announcement;
       return {
         id: String(m.id || "m" + i),
         author: String(sender.name || "Them"),
         role: role,
-        announcement: !!m.announcement,
+        announcement: !!ann,
+        command: ann && typeof ann === "object" ? String(ann.command || "") : "",
         mine: !!(meId && m.senderId === meId),
         text: String(m.body || ""),
         ts: m.createdAt || Date.now()
@@ -888,7 +890,15 @@
       head.appendChild(time);
       var bubble = document.createElement("div");
       bubble.className = "bubble";
-      bubble.textContent = m.text;
+      if (m.announcement) {
+        var emoji = m.command === "open" ? "\u{1F49A}" : m.command === "close" ? "\u{2764}\u{FE0F}" : "\u{1F504}";
+        var pre = document.createElement("span");
+        pre.className = "cmd-emoji";
+        pre.setAttribute("aria-hidden", "true");
+        pre.textContent = emoji;
+        bubble.appendChild(pre);
+      }
+      bubble.appendChild(document.createTextNode(m.text));
       main.appendChild(head);
       main.appendChild(bubble);
 
