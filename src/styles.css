@@ -1019,6 +1019,53 @@ body {
 .reaction-chip.is-mine { border-color: rgba(232, 101, 10, 0.55); background: var(--accent-soft); color: var(--text); }
 .reaction-emoji { font-size: 13px; line-height: 1; }
 .reaction-count { font-variant-numeric: tabular-nums; }
+.reaction-people {
+  display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px;
+  padding: 0; border: 1px solid transparent; border-radius: 999px; background: none;
+  color: var(--muted-2); cursor: pointer;
+}
+.reaction-people:active { color: var(--text); background: var(--accent-soft); }
+.reaction-picker { max-height: 60vh; overflow-y: auto; }
+.reaction-grid { max-height: 168px; overflow-y: auto; }
+.reaction-paste {
+  display: flex; align-items: center; gap: 8px; width: 100%; margin-bottom: 6px;
+  padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--accent-soft); color: var(--text); font: inherit; font-size: 12px;
+  cursor: pointer; text-align: left;
+}
+.reaction-paste-emoji { font-size: 18px; line-height: 1; }
+.emoji-empty { margin: 6px 0 0; color: var(--muted-2); font-size: 12px; }
+.reactor-backdrop {
+  position: fixed; inset: 0; z-index: 60; display: grid; place-items: center;
+  padding: 20px; background: rgba(0, 0, 0, 0.6);
+}
+.reactor-dialog {
+  width: 100%; max-width: 340px; max-height: 70vh; display: flex; flex-direction: column;
+  padding: 14px; border: 1px solid var(--line); border-radius: 16px;
+  background: var(--card); box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5);
+}
+.reactor-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.reactor-head strong { font-size: 15px; }
+.reactor-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.reactor-tab {
+  display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; cursor: pointer;
+  border: 1px solid var(--line); border-radius: 999px; background: var(--surface-2);
+  color: var(--muted); font: inherit; font-size: 12px;
+}
+.reactor-tab.is-active { border-color: rgba(232, 101, 10, 0.55); background: var(--accent-soft); color: var(--text); }
+.reactor-list { list-style: none; margin: 0; padding: 0; overflow-y: auto; display: grid; gap: 6px; }
+.reactor-list li {
+  display: flex; align-items: center; gap: 6px; padding: 7px 10px; border-radius: 9px;
+  background: var(--surface-2); font-size: 13px; overflow-wrap: anywhere;
+}
+.reactor-you { color: var(--accent-2); font-size: 11px; }
+.reactor-more {
+  margin-top: 8px; padding: 6px; border: 0; border-radius: 8px; background: none;
+  color: var(--accent-2); font: inherit; font-size: 12px; cursor: pointer;
+}
+.reactor-more:disabled { opacity: 0.5; }
+.reactor-error { margin: 0; color: #f87171; font-size: 12px; }
+.reactor-error button { border: 0; background: none; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; }
 .custom-emoji { display: inline-block; object-fit: contain; vertical-align: middle; }
 .emoji-picker {
   margin-top: 6px; padding: 8px; border: 1px solid var(--line); border-radius: 12px;

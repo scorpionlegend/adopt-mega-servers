@@ -260,7 +260,32 @@ export async function saveEmojiPermissions(token: string, uploadRoles: string[])
   }
 }
 
-export type ReactionMap = Record<string, { emoji: string; count: number; mine: boolean }[]>;
+export type ReactionKind = "message" | "post" | "reply";
+
+export interface ReactionSummary {
+  id: string;
+  emoji: string;
+  count: number;
+  mine: boolean;
+}
+
+export type ReactionMap = Record<string, ReactionSummary[]>;
+
+export interface ReactionMember {
+  id: string;
+  name: string;
+  isYou: boolean;
+}
+
+export interface ReactionMembersPage {
+  members: ReactionMember[];
+  next: string | null;
+}
+
+// The site buckets reactions by "<kind>:<id>", never by a bare row id.
+export function reactionTarget(kind: ReactionKind, id: string): string {
+  return kind + ":" + id;
+}
 
 export async function fetchReactions(
   token: string,
@@ -268,16 +293,24 @@ export async function fetchReactions(
   targets: string[],
 ): Promise<ReactionMap> {
   if (!apiBase() || !token || !thread || !targets.length) return {};
+  const unique = Array.from(new Set(targets));
+  const merged: ReactionMap = {};
   try {
-    const q = new URLSearchParams({ thread, targets: targets.slice(0, 100).join(",") });
-    const r = await fetch(apiBase() + "/reactions?" + q.toString(), {
-      headers: { Authorization: "Bearer " + token },
-    });
-    if (!r.ok) return {};
-    const data = await r.json();
-    return data && data.reactions ? data.reactions : {};
+    for (let start = 0; start < unique.length; start += 100) {
+      const q = new URLSearchParams({
+        thread,
+        targets: unique.slice(start, start + 100).join(","),
+      });
+      const r = await fetch(apiBase() + "/reactions?" + q.toString(), {
+        headers: { Authorization: "Bearer " + token },
+      });
+      if (!r.ok) continue;
+      const data = await r.json();
+      if (data && data.reactions) Object.assign(merged, data.reactions);
+    }
+    return merged;
   } catch {
-    return {};
+    return merged;
   }
 }
 
@@ -298,6 +331,31 @@ export async function setReaction(
     if (!r.ok) return null;
     const data = await r.json();
     return data && data.reactions ? data.reactions : {};
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchReactionMembers(
+  token: string,
+  thread: string,
+  target: string,
+  reactionId: string,
+  after?: string | null,
+): Promise<ReactionMembersPage | null> {
+  if (!apiBase() || !token) return null;
+  try {
+    const q = new URLSearchParams({ thread, targets: target, reaction: reactionId });
+    if (after) q.set("after", after);
+    const r = await fetch(apiBase() + "/reactions?" + q.toString(), {
+      headers: { Authorization: "Bearer " + token },
+    });
+    if (!r.ok) return null;
+    const data = await r.json();
+    return {
+      members: Array.isArray(data.members) ? data.members : [],
+      next: data.next || null,
+    };
   } catch {
     return null;
   }

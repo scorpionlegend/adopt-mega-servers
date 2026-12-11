@@ -5,8 +5,14 @@ import { Icon } from "./Icon";
 import { Avatar } from "./Avatar";
 import { Linkified } from "./Linkified";
 import { PullIndicator, usePullToRefresh } from "./PullToRefresh";
-import { EmojiPicker, ReactionChips } from "./Emoji";
-import { fetchReactions, setReaction, type ReactionMap } from "../lib/api";
+import { ReactionChips, ReactionPicker } from "./Emoji";
+import {
+  fetchReactions,
+  reactionTarget,
+  setReaction,
+  type ReactionMap,
+  type ReactionSummary,
+} from "../lib/api";
 import type { Message, Role, Thread } from "../lib/types";
 
 function commandEmoji(command: string): string {
@@ -15,7 +21,21 @@ function commandEmoji(command: string): string {
   return "\u{1F504}";
 }
 
-function PostCard({ post, onOpen }: { post: Message; onOpen: () => void }) {
+function PostCard({
+  post,
+  token,
+  thread,
+  reactions,
+  onReact,
+  onOpen,
+}: {
+  post: Message;
+  token?: string | null;
+  thread?: string | null;
+  reactions: ReactionSummary[];
+  onReact: (reaction: ReactionSummary) => void;
+  onOpen: () => void;
+}) {
   return (
     <div
       className="post-card"
@@ -46,6 +66,17 @@ function PostCard({ post, onOpen }: { post: Message; onOpen: () => void }) {
           {post.replies || 0} {(post.replies || 0) === 1 ? "reply" : "replies"}
         </span>
       </div>
+      {reactions.length > 0 && (
+        <div onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+          <ReactionChips
+            token={token}
+            thread={thread}
+            target={reactionTarget("post", post.id)}
+            reactions={reactions}
+            onToggle={onReact}
+          />
+        </div>
+      )}
     </div>
   );
 }
@@ -53,17 +84,21 @@ function PostCard({ post, onOpen }: { post: Message; onOpen: () => void }) {
 function MessageRow({
   msg,
   token,
+  thread,
   onLongPress,
   reactions,
-  onReact,
+  onToggleReaction,
+  onAddReaction,
   pickerOpen,
   onTogglePicker,
 }: {
   msg: Message;
   token?: string | null;
+  thread?: string | null;
   onLongPress: (id: string) => void;
-  reactions?: { emoji: string; count: number; mine: boolean }[];
-  onReact: (id: string, emoji: string) => void;
+  reactions?: ReactionSummary[];
+  onToggleReaction: (id: string, reaction: ReactionSummary) => void;
+  onAddReaction: (id: string, emoji: string) => void;
   pickerOpen: boolean;
   onTogglePicker: () => void;
 }) {
@@ -147,13 +182,19 @@ function MessageRow({
               {commandEmoji(msg.command || "")}
             </span>
           )}
-          <Linkified text={msg.text} />
+          <Linkified text={msg.text} token={token} />
         </div>
-        <ReactionChips reactions={reactions || []} onToggle={(e) => onReact(msg.id, e)} />
+        <ReactionChips
+          token={token}
+          thread={thread}
+          target={reactionTarget("message", msg.id)}
+          reactions={reactions || []}
+          onToggle={(reaction) => onToggleReaction(msg.id, reaction)}
+        />
         {pickerOpen && token ? (
-          <EmojiPicker
+          <ReactionPicker
             token={token}
-            onPick={(e) => onReact(msg.id, e)}
+            onPick={(emoji) => onAddReaction(msg.id, emoji)}
             onClose={onTogglePicker}
           />
         ) : null}
@@ -187,7 +228,7 @@ export function ThreadOverlay({ onLongPress }: { onLongPress: (id: string) => vo
   const threadRemoteId = activeThread?.remoteId || null;
   const messageIds = (activeThread?.messages || [])
     .filter((m) => !m.announcement)
-    .map((m) => m.id)
+    .map((m) => reactionTarget("message", m.id))
     .join(",");
 
   useEffect(() => {
@@ -213,15 +254,17 @@ export function ThreadOverlay({ onLongPress }: { onLongPress: (id: string) => vo
     };
   }, [auth?.token, threadRemoteId, messageIds]);
 
-  const react = (id: string, emoji: string) => {
+  const react = (target: string, emoji: string, active: boolean) => {
     const token = auth?.token;
     if (!token || !threadRemoteId) return;
-    const current = (reactions[id] || []).filter((r) => r.emoji === emoji)[0];
-    const active = !(current && current.mine);
     setReactFor(null);
-    void setReaction(token, threadRemoteId, id, emoji, active).then((map) => {
+    void setReaction(token, threadRemoteId, target, emoji, active).then((map) => {
       if (map) setReactions((prev) => ({ ...prev, ...map }));
     });
+  };
+
+  const toggleReaction = (id: string, reaction: ReactionSummary) => {
+    react(reactionTarget("message", id), reaction.emoji, !reaction.mine);
   };
 
   const open = !!activeThread;
@@ -314,7 +357,17 @@ export function ThreadOverlay({ onLongPress }: { onLongPress: (id: string) => vo
             </div>
           ) : isForum ? (
             t.messages.map((p) => (
-              <PostCard key={p.id} post={p} onOpen={() => openPost(p.id)} />
+              <PostCard
+                key={p.id}
+                post={p}
+                token={auth?.token}
+                thread={threadRemoteId}
+                reactions={reactions[reactionTarget("post", p.id)] || []}
+                onReact={(reaction) =>
+                  react(reactionTarget("post", p.id), reaction.emoji, !reaction.mine)
+                }
+                onOpen={() => openPost(p.id)}
+              />
             ))
           ) : (
             t.messages.map((m, i) => {
@@ -326,9 +379,13 @@ export function ThreadOverlay({ onLongPress }: { onLongPress: (id: string) => vo
                   <MessageRow
                     msg={m}
                     token={auth?.token}
+                    thread={threadRemoteId}
                     onLongPress={onLongPress}
-                    reactions={reactions[m.id]}
-                    onReact={react}
+                    reactions={reactions[reactionTarget("message", m.id)]}
+                    onToggleReaction={toggleReaction}
+                    onAddReaction={(id, emoji) =>
+                      react(reactionTarget("message", id), emoji, true)
+                    }
                     pickerOpen={reactFor === m.id}
                     onTogglePicker={() => setReactFor((cur) => (cur === m.id ? null : m.id))}
                   />

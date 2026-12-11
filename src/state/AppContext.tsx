@@ -114,6 +114,7 @@ export interface PostDetailState {
   title: string;
   sub: string;
   data: {
+    id: string;
     title: string;
     tags: string[];
     author: string;
@@ -635,6 +636,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           title: String(p.title || p.name || "Post"),
           sub: t.name,
           data: {
+            id: String(p.id || postId),
             title: String(p.title || p.name || "(untitled post)"),
             tags: (Array.isArray(p.tags || p.labels) ? p.tags || p.labels : [])
               .map((g: any) => String((g && g.name) || g || ""))
