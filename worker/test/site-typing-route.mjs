@@ -1,5 +1,6 @@
 // Runtime test for the site's typing route, with its dependencies stubbed.
 // Transpiles the real route.ts, then exercises POST/GET through the module.
+// Contract under test: POST { active, clientId, post } -> { ok }, GET -> { users }.
 import { register } from "node:module";
 import { pathToFileURL } from "node:url";
 import fs from "node:fs";
@@ -66,41 +67,47 @@ const prismaStub = { state: globalThis.__prismaState };
 const msgStub = { state: globalThis.__msgState };
 
 const params = (thread) => ({ params: Promise.resolve({ thread }) });
-const req = () => new Request("http://x/api/messages/t/typing", { method: "POST" });
+const post = (body) =>
+  new Request("http://x/api/messages/t/typing", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+const get = () => new Request("http://x/api/messages/t/typing");
 
 const results = {};
 
 // 1. Alice types; she must not see herself.
-await route.POST(req(), params("u2"));
-results.selfExcluded = (await route.GET(req(), params("u2"))).body.names;
+results.postOk = (await route.POST(post({ active: true, clientId: "c1", post: null }), params("u2"))).body;
+results.selfExcluded = (await route.GET(get(), params("u2"))).body.users;
 
 // 2. A different viewer sees Alice.
 msgStub.state.me = { id: "u9", role: "USER" };
-results.otherSees = (await route.GET(req(), params("u2"))).body.names;
+results.otherSees = (await route.GET(get(), params("u2"))).body.users;
 
-// 3. Forbidden thread is refused on both verbs.
+// 3. Missing `post` is rejected, matching the deployed route.
+results.missingPost = (await route.POST(post({ active: true, clientId: "c1" }), params("u2"))).status;
+results.badActive = (await route.POST(post({ active: "yes", clientId: "c1", post: null }), params("u2"))).status;
+
+// 4. Forbidden thread is refused on both verbs.
 msgStub.state.allowed = false;
-results.postForbidden = (await route.POST(req(), params("u2"))).status;
-results.getForbidden = (await route.GET(req(), params("u2"))).status;
+results.postForbidden = (await route.POST(post({ active: true, clientId: "c1", post: null }), params("u2"))).status;
+results.getForbidden = (await route.GET(get(), params("u2"))).status;
 msgStub.state.allowed = true;
 
-// 4. Unauthenticated is refused.
+// 5. Unauthenticated is refused.
 msgStub.state.me = null;
-results.getUnauthorized = (await route.GET(req(), params("u2"))).status;
+results.getUnauthorized = (await route.GET(get(), params("u2"))).status;
 msgStub.state.me = { id: "u9", role: "USER" };
 
-// 5. Entries expire after the 8s TTL.
+// 6. Entries expire after the 8s TTL.
 const realNow = Date.now;
 Date.now = () => realNow() + 9000;
-results.afterTtl = (await route.GET(req(), params("u2"))).body.names;
+results.afterTtl = (await route.GET(get(), params("u2"))).body.users;
 Date.now = realNow;
 
-// 6. A second typer is added alongside the first.
-await route.POST(req(), params("u3"));
-prismaStub.state.name = "Bob";
-msgStub.state.me = { id: "u2", role: "USER" };
-await route.POST(req(), params("u3"));
-msgStub.state.me = { id: "u9", role: "USER" };
-results.twoTypers = (await route.GET(req(), params("u3"))).body.names.sort();
+// 7. active:false clears the entry immediately.
+await route.POST(post({ active: false, clientId: "c1", post: null }), params("u2"));
+results.afterStop = (await route.GET(get(), params("u2"))).body.users;
 
 console.log(JSON.stringify(results, null, 2));
