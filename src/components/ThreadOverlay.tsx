@@ -270,6 +270,8 @@ export function ThreadOverlay({ onLongPress }: { onLongPress: (id: string) => vo
       className={"thread" + (open ? " is-open" : "")}
       id="thread"
       aria-hidden={!open}
+      data-msg-ids={messageIds}
+      data-thread-remote={threadRemoteId || ""}
     >
       <header className="thread-head">
         <button className="icon-btn" id="threadBack" aria-label="Back" onClick={closeThread}>

@@ -9,7 +9,7 @@ const PUSH_ENDPOINT = (() => {
 })();
 // Replaced at build time with the real emitted filenames. Bundle names are
 // content-hashed, so this list cannot be written by hand.
-const SHELL = ["./","CNAME","assets/icon.png","assets/index-CwKkrPKI.js","assets/index-DF8f0oVv.css","assets/logo.png","icons/apple-touch-icon.png","icons/icon-192.png","icons/icon-512.png","icons/icon-maskable-512.png","icons/logo-heart-paw.png","index.html","manifest.webmanifest"];
+const SHELL = ["./","CNAME","assets/icon.png","assets/index-CoXanp4m.js","assets/index-DF8f0oVv.css","assets/logo.png","icons/apple-touch-icon.png","icons/icon-192.png","icons/icon-512.png","icons/icon-maskable-512.png","icons/logo-heart-paw.png","index.html","manifest.webmanifest"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
