@@ -170,21 +170,41 @@ export async function registerRequest(
 export interface CustomEmoji {
   id: string;
   name: string;
+  canDelete?: boolean;
   uploaderId?: string;
   uploaderName?: string;
   createdAt?: string;
 }
 
-export async function fetchEmojis(token: string): Promise<CustomEmoji[]> {
-  if (!apiBase() || !token) return [];
+export interface EmojiLibrary {
+  emojis: CustomEmoji[];
+  uploadRoles: string[];
+  canUpload: boolean;
+  canManage: boolean;
+}
+
+// The site's library read carries the upload policy and the viewer's rights,
+// so one request covers the picker, the settings list and the permissions.
+export async function fetchEmojiLibrary(token: string): Promise<EmojiLibrary> {
+  const empty: EmojiLibrary = { emojis: [], uploadRoles: [], canUpload: false, canManage: false };
+  if (!apiBase() || !token) return empty;
   try {
     const r = await fetch(apiBase() + "/emojis", { headers: { Authorization: "Bearer " + token } });
-    if (!r.ok) return [];
+    if (!r.ok) return empty;
     const data = await r.json();
-    return Array.isArray(data.emojis) ? data.emojis : [];
+    return {
+      emojis: Array.isArray(data.emojis) ? data.emojis : [],
+      uploadRoles: Array.isArray(data.uploadRoles) ? data.uploadRoles.map(String) : [],
+      canUpload: !!data.canUpload,
+      canManage: !!data.canManage,
+    };
   } catch {
-    return [];
+    return empty;
   }
+}
+
+export async function fetchEmojis(token: string): Promise<CustomEmoji[]> {
+  return (await fetchEmojiLibrary(token)).emojis;
 }
 
 export function emojiImageUrl(id: string, token: string): string {
@@ -222,25 +242,6 @@ export async function deleteEmoji(token: string, id: string): Promise<SaveResult
     return { ok: true, data };
   } catch {
     return { ok: false, error: "Could not reach the server" };
-  }
-}
-
-export async function fetchEmojiPermissions(
-  token: string,
-): Promise<{ uploadRoles: string[]; canManage: boolean }> {
-  if (!apiBase() || !token) return { uploadRoles: [], canManage: false };
-  try {
-    const r = await fetch(apiBase() + "/emojis/permissions", {
-      headers: { Authorization: "Bearer " + token },
-    });
-    if (!r.ok) return { uploadRoles: [], canManage: false };
-    const data = await r.json();
-    return {
-      uploadRoles: Array.isArray(data.uploadRoles) ? data.uploadRoles.map(String) : [],
-      canManage: !!data.canManage,
-    };
-  } catch {
-    return { uploadRoles: [], canManage: false };
   }
 }
 

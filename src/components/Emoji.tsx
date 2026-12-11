@@ -53,6 +53,12 @@ function loadLibrary(token: string): Promise<CustomEmoji[]> {
   return libraryRequest;
 }
 
+// Seeds the shared cache so a new or removed emoji shows up in every picker.
+export function primeEmojiLibrary(list: CustomEmoji[]) {
+  libraryCache = list;
+  libraryListeners.forEach((fn) => fn(list));
+}
+
 export function useEmojiLibrary(token?: string | null): CustomEmoji[] {
   const [list, setList] = useState<CustomEmoji[]>(libraryCache || []);
   useEffect(() => {

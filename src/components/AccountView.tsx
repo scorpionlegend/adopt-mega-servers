@@ -152,9 +152,6 @@ export function AccountView({ onSignIn }: { onSignIn: () => void }) {
 
       <AccountSection />
       <ServerDashboardSection />
-      <CommunityEmojisSection />
-      <EmojiPermissionsSection />
-      <AddEmojiSection />
 
       <section
         className={"thread" + (settingsOpen ? " is-open" : "")}
@@ -173,7 +170,7 @@ export function AccountView({ onSignIn }: { onSignIn: () => void }) {
           </button>
           <div className="thread-title">
             <strong>Settings</strong>
-            <span>Alerts and app preferences</span>
+            <span>Alerts, emojis and app preferences</span>
           </div>
         </header>
         <div className="thread-scroll">
@@ -270,6 +267,15 @@ export function AccountView({ onSignIn }: { onSignIn: () => void }) {
           <Icon name="i-chevron" className="row-chev" />
         </a>
       </div>
+
+      {auth ? (
+        <>
+          <div className="settings-head">Custom emojis</div>
+          <CommunityEmojisSection />
+          <EmojiPermissionsSection />
+          <AddEmojiSection />
+        </>
+      ) : null}
           </div>
         </div>
       </section>
