@@ -18,7 +18,7 @@ export { TypingRoom };
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
+  "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization",
   "Access-Control-Max-Age": "86400"
 };
@@ -449,6 +449,46 @@ export default {
       const res = await fetch(SITE + "/api/account/picture", init);
       const text = await res.text();
       return new Response(text, {
+        status: res.status,
+        headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...CORS }
+      });
+    }
+
+    // Custom emojis: library, upload, removal and upload-role settings.
+    if (url.pathname === "/emojis" || url.pathname.startsWith("/emojis/")) {
+      const sess = await sessionOf(env, request, url);
+      if (!sess) return json({ error: "unauthorized" }, 401);
+      const rest = url.pathname.slice("/emojis".length);
+      const init = {
+        method: request.method,
+        headers: { Cookie: sess.cookie, Accept: request.headers.get("Accept") || "application/json" }
+      };
+      if (request.method === "POST" || request.method === "PATCH") {
+        init.headers["Content-Type"] = request.headers.get("Content-Type") || "";
+        init.body = await request.arrayBuffer();
+      }
+      const res = await fetch(SITE + "/api/emojis" + rest + (url.search || ""), init);
+      return new Response(await res.arrayBuffer(), {
+        status: res.status,
+        headers: {
+          "Content-Type": res.headers.get("Content-Type") || "application/json",
+          "Cache-Control": "no-store",
+          ...CORS
+        }
+      });
+    }
+
+    // Message and post reactions.
+    if (url.pathname === "/reactions") {
+      const sess = await sessionOf(env, request, url);
+      if (!sess) return json({ error: "unauthorized" }, 401);
+      const init = { method: request.method, headers: { Cookie: sess.cookie, Accept: "application/json" } };
+      if (request.method === "PUT") {
+        init.headers["Content-Type"] = "application/json";
+        init.body = await request.text();
+      }
+      const res = await fetch(SITE + "/api/reactions" + (url.search || ""), init);
+      return new Response(await res.text(), {
         status: res.status,
         headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...CORS }
       });

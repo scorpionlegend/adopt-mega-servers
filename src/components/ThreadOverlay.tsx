@@ -5,6 +5,8 @@ import { Icon } from "./Icon";
 import { Avatar } from "./Avatar";
 import { Linkified } from "./Linkified";
 import { PullIndicator, usePullToRefresh } from "./PullToRefresh";
+import { EmojiPicker, ReactionChips } from "./Emoji";
+import { fetchReactions, setReaction, type ReactionMap } from "../lib/api";
 import type { Message, Role, Thread } from "../lib/types";
 
 function commandEmoji(command: string): string {
@@ -52,10 +54,18 @@ function MessageRow({
   msg,
   token,
   onLongPress,
+  reactions,
+  onReact,
+  pickerOpen,
+  onTogglePicker,
 }: {
   msg: Message;
   token?: string | null;
   onLongPress: (id: string) => void;
+  reactions?: { emoji: string; count: number; mine: boolean }[];
+  onReact: (id: string, emoji: string) => void;
+  pickerOpen: boolean;
+  onTogglePicker: () => void;
 }) {
   const pressable = msg.mine && !msg.announcement;
   const timer = useRef<number | null>(null);
@@ -121,6 +131,15 @@ function MessageRow({
             <span className={"role-badge " + role.toLowerCase()}>{roleLabel(role)}</span>
           )}
           <time>{timeLabel(msg.ts)}</time>
+          <button
+            className="react-btn"
+            type="button"
+            aria-label="Add reaction"
+            aria-expanded={pickerOpen}
+            onClick={onTogglePicker}
+          >
+            <Icon name="i-plus" />
+          </button>
         </div>
         <div className="bubble">
           {msg.announcement && (
@@ -130,6 +149,14 @@ function MessageRow({
           )}
           <Linkified text={msg.text} />
         </div>
+        <ReactionChips reactions={reactions || []} onToggle={(e) => onReact(msg.id, e)} />
+        {pickerOpen && token ? (
+          <EmojiPicker
+            token={token}
+            onPick={(e) => onReact(msg.id, e)}
+            onClose={onTogglePicker}
+          />
+        ) : null}
       </div>
     </div>
   );
@@ -153,6 +180,49 @@ export function ThreadOverlay({ onLongPress }: { onLongPress: (id: string) => vo
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   const pull = usePullToRefresh<HTMLDivElement>(() => refreshThread(false));
+
+  const [reactions, setReactions] = useState<ReactionMap>({});
+  const [reactFor, setReactFor] = useState<string | null>(null);
+
+  const threadRemoteId = activeThread?.remoteId || null;
+  const messageIds = (activeThread?.messages || [])
+    .filter((m) => !m.announcement)
+    .map((m) => m.id)
+    .join(",");
+
+  useEffect(() => {
+    setReactions({});
+    setReactFor(null);
+  }, [threadRemoteId]);
+
+  useEffect(() => {
+    const token = auth?.token;
+    if (!token || !threadRemoteId || !messageIds) return;
+    let alive = true;
+    const ids = messageIds.split(",");
+    const tick = () => {
+      void fetchReactions(token, threadRemoteId, ids).then((map) => {
+        if (alive) setReactions(map);
+      });
+    };
+    tick();
+    const iv = window.setInterval(tick, 5000);
+    return () => {
+      alive = false;
+      window.clearInterval(iv);
+    };
+  }, [auth?.token, threadRemoteId, messageIds]);
+
+  const react = (id: string, emoji: string) => {
+    const token = auth?.token;
+    if (!token || !threadRemoteId) return;
+    const current = (reactions[id] || []).filter((r) => r.emoji === emoji)[0];
+    const active = !(current && current.mine);
+    setReactFor(null);
+    void setReaction(token, threadRemoteId, id, emoji, active).then((map) => {
+      if (map) setReactions((prev) => ({ ...prev, ...map }));
+    });
+  };
 
   const open = !!activeThread;
   const isForum = activeThread?.chanKind === "FORUM";
@@ -253,7 +323,15 @@ export function ThreadOverlay({ onLongPress }: { onLongPress: (id: string) => vo
               return (
                 <div key={m.id} style={{ display: "contents" }}>
                   {day !== prev && <div className="divider">{day}</div>}
-                  <MessageRow msg={m} token={auth?.token} onLongPress={onLongPress} />
+                  <MessageRow
+                    msg={m}
+                    token={auth?.token}
+                    onLongPress={onLongPress}
+                    reactions={reactions[m.id]}
+                    onReact={react}
+                    pickerOpen={reactFor === m.id}
+                    onTogglePicker={() => setReactFor((cur) => (cur === m.id ? null : m.id))}
+                  />
                 </div>
               );
             })

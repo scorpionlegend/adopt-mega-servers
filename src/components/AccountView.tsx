@@ -4,6 +4,7 @@ import { Icon } from "./Icon";
 import { apiBase } from "../lib/api";
 import { PullIndicator, usePullToRefresh } from "./PullToRefresh";
 import { AccountSection, ServerDashboardSection } from "./AccountSections";
+import { AddEmojiSection, CommunityEmojisSection, EmojiPermissionsSection } from "./EmojiSections";
 import type { PrefKey } from "../lib/types";
 
 function Switch({
@@ -151,6 +152,9 @@ export function AccountView({ onSignIn }: { onSignIn: () => void }) {
 
       <AccountSection />
       <ServerDashboardSection />
+      <CommunityEmojisSection />
+      <EmojiPermissionsSection />
+      <AddEmojiSection />
 
       <section
         className={"thread" + (settingsOpen ? " is-open" : "")}

@@ -167,6 +167,142 @@ export async function registerRequest(
   }
 }
 
+export interface CustomEmoji {
+  id: string;
+  name: string;
+  uploaderId?: string;
+  uploaderName?: string;
+  createdAt?: string;
+}
+
+export async function fetchEmojis(token: string): Promise<CustomEmoji[]> {
+  if (!apiBase() || !token) return [];
+  try {
+    const r = await fetch(apiBase() + "/emojis", { headers: { Authorization: "Bearer " + token } });
+    if (!r.ok) return [];
+    const data = await r.json();
+    return Array.isArray(data.emojis) ? data.emojis : [];
+  } catch {
+    return [];
+  }
+}
+
+export function emojiImageUrl(id: string, token: string): string {
+  return apiBase() + "/emojis/" + encodeURIComponent(id) + "?token=" + encodeURIComponent(token);
+}
+
+export async function uploadEmoji(token: string, name: string, file: File): Promise<SaveResult> {
+  if (!apiBase()) return { ok: false, error: "Push server not configured" };
+  try {
+    const form = new FormData();
+    form.set("name", name);
+    form.set("file", file);
+    const r = await fetch(apiBase() + "/emojis", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + token },
+      body: form,
+    });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) return { ok: false, error: String(data.error || "Could not add the emoji") };
+    return { ok: true, data };
+  } catch {
+    return { ok: false, error: "Could not reach the server" };
+  }
+}
+
+export async function deleteEmoji(token: string, id: string): Promise<SaveResult> {
+  if (!apiBase()) return { ok: false, error: "Push server not configured" };
+  try {
+    const r = await fetch(apiBase() + "/emojis/" + encodeURIComponent(id), {
+      method: "DELETE",
+      headers: { Authorization: "Bearer " + token },
+    });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) return { ok: false, error: String(data.error || "Could not remove the emoji") };
+    return { ok: true, data };
+  } catch {
+    return { ok: false, error: "Could not reach the server" };
+  }
+}
+
+export async function fetchEmojiPermissions(
+  token: string,
+): Promise<{ uploadRoles: string[]; canManage: boolean }> {
+  if (!apiBase() || !token) return { uploadRoles: [], canManage: false };
+  try {
+    const r = await fetch(apiBase() + "/emojis/permissions", {
+      headers: { Authorization: "Bearer " + token },
+    });
+    if (!r.ok) return { uploadRoles: [], canManage: false };
+    const data = await r.json();
+    return {
+      uploadRoles: Array.isArray(data.uploadRoles) ? data.uploadRoles.map(String) : [],
+      canManage: !!data.canManage,
+    };
+  } catch {
+    return { uploadRoles: [], canManage: false };
+  }
+}
+
+export async function saveEmojiPermissions(token: string, uploadRoles: string[]): Promise<SaveResult> {
+  if (!apiBase()) return { ok: false, error: "Push server not configured" };
+  try {
+    const r = await fetch(apiBase() + "/emojis/settings", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+      body: JSON.stringify({ uploadRoles }),
+    });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) return { ok: false, error: String(data.error || "Could not save permissions") };
+    return { ok: true, data };
+  } catch {
+    return { ok: false, error: "Could not reach the server" };
+  }
+}
+
+export type ReactionMap = Record<string, { emoji: string; count: number; mine: boolean }[]>;
+
+export async function fetchReactions(
+  token: string,
+  thread: string,
+  targets: string[],
+): Promise<ReactionMap> {
+  if (!apiBase() || !token || !thread || !targets.length) return {};
+  try {
+    const q = new URLSearchParams({ thread, targets: targets.slice(0, 100).join(",") });
+    const r = await fetch(apiBase() + "/reactions?" + q.toString(), {
+      headers: { Authorization: "Bearer " + token },
+    });
+    if (!r.ok) return {};
+    const data = await r.json();
+    return data && data.reactions ? data.reactions : {};
+  } catch {
+    return {};
+  }
+}
+
+export async function setReaction(
+  token: string,
+  thread: string,
+  target: string,
+  emoji: string,
+  active: boolean,
+): Promise<ReactionMap | null> {
+  if (!apiBase()) return null;
+  try {
+    const r = await fetch(apiBase() + "/reactions", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+      body: JSON.stringify({ thread, target, emoji, active }),
+    });
+    if (!r.ok) return null;
+    const data = await r.json();
+    return data && data.reactions ? data.reactions : {};
+  } catch {
+    return null;
+  }
+}
+
 export async function requestPasswordReset(email: string): Promise<SaveResult> {
   if (!apiBase()) return { ok: false, error: "Push server not configured" };
   try {

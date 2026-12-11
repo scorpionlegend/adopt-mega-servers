@@ -1004,6 +1004,45 @@ body {
   margin: 0; padding: 4px 18px 0; font-size: 12px; font-style: italic;
   color: var(--muted-2); min-height: 18px;
 }
+.react-btn {
+  margin-left: auto; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 7px;
+  background: none; color: var(--muted-2); display: grid; place-items: center; cursor: pointer;
+}
+.react-btn .ico { width: 13px; height: 13px; }
+.react-btn:active { color: var(--text); background: var(--accent-soft); }
+.reaction-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 5px; }
+.reaction-chip {
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; cursor: pointer;
+  border: 1px solid var(--line); border-radius: 999px; background: var(--surface-2);
+  color: var(--muted); font-size: 12px; font-family: inherit;
+}
+.reaction-chip.is-mine { border-color: rgba(232, 101, 10, 0.55); background: var(--accent-soft); color: var(--text); }
+.reaction-emoji { font-size: 13px; line-height: 1; }
+.reaction-count { font-variant-numeric: tabular-nums; }
+.custom-emoji { display: inline-block; object-fit: contain; vertical-align: middle; }
+.emoji-picker {
+  margin-top: 6px; padding: 8px; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--surface-2);
+}
+.emoji-picker-head { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+.emoji-picker-head input {
+  flex: 1; min-width: 0; padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--surface); color: var(--text); font-size: 12px; font-family: inherit;
+}
+.emoji-picker-sub { margin: 8px 0 4px; font-size: 11px; color: var(--muted-2); text-transform: uppercase; letter-spacing: 0.04em; }
+.emoji-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); gap: 4px; }
+.emoji-cell {
+  position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 1;
+  padding: 0; border: 1px solid transparent; border-radius: 8px; background: none;
+  color: var(--text); font-size: 18px; line-height: 1; cursor: pointer; font-family: inherit;
+}
+.emoji-cell:active { background: var(--accent-soft); border-color: rgba(232, 101, 10, 0.4); }
+.emoji-del {
+  position: absolute; top: -3px; right: -3px; width: 15px; height: 15px; padding: 0;
+  border: 0; border-radius: 50%; background: var(--surface); color: var(--muted);
+  font-size: 11px; line-height: 1; cursor: pointer;
+}
+.emoji-del:active { color: #ff6b6b; }
 .login-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .login-note { margin: 0; font-size: 12px; color: var(--accent); }
 .link-btn {
