@@ -327,6 +327,26 @@ export default {
       }
       next[sess.email] = { name: name || sess.email, ts: now };
       await env.SUBS.put(key, JSON.stringify(next), { expirationTtl: 60 });
+      // Mirror the activity to the website so site users see app users typing.
+      // The site's contract is { active, clientId, post } and it rejects the
+      // request unless `post` is present, so send null for DMs and channels.
+      try {
+        await fetch(SITE + "/api/messages/" + encodeURIComponent(thread) + "/typing", {
+          method: "POST",
+          headers: {
+            Cookie: sess.cookie,
+            "Content-Type": "application/json",
+            Accept: "application/json"
+          },
+          body: JSON.stringify({
+            active: true,
+            clientId: String((body && body.clientId) || crypto.randomUUID()),
+            post: null
+          })
+        });
+      } catch {
+        // the site endpoint may be unavailable; app-to-app typing still works
+      }
       return json({ ok: true });
     }
 
@@ -356,11 +376,10 @@ export default {
         );
         if (res.ok) {
           const body = await res.json();
-          if (body && Array.isArray(body.names)) {
-            for (const n of body.names) {
-              const name = String(n || "").slice(0, 60);
-              if (name && names.indexOf(name) === -1) names.push(name);
-            }
+          const list = body && (Array.isArray(body.users) ? body.users : Array.isArray(body.names) ? body.names : []);
+          for (const u of list) {
+            const name = String((u && u.name) || u || "").slice(0, 60);
+            if (name && names.indexOf(name) === -1) names.push(name);
           }
         }
       } catch {
