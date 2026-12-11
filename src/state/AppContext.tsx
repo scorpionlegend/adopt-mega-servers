@@ -519,19 +519,26 @@ export function AppProvider({ children }: { children: ReactNode }) {
     let alive = true;
     let ws: WebSocket | null = null;
     let poll: number | null = null;
-    const names = new Set<string>();
+    const socketNames = new Set<string>();
+    const pollNames = new Set<string>();
     const publish = () => {
-      if (alive) setTyping(Array.from(names));
+      if (!alive) return;
+      const all = new Set<string>();
+      socketNames.forEach((n) => all.add(n));
+      pollNames.forEach((n) => all.add(n));
+      setTyping(Array.from(all));
     };
 
-    // Fallback for browsers or networks that block the WebSocket.
+    // The worker's /typing endpoint also merges anyone typing on the website,
+    // which the socket cannot see, so this runs alongside the socket rather
+    // than only as a fallback when the socket fails.
     const startPoll = () => {
       if (poll !== null || !alive) return;
       const tick = () => {
         void fetchTyping(token, remote).then((list) => {
           if (!alive) return;
-          names.clear();
-          list.forEach((n) => names.add(n));
+          pollNames.clear();
+          list.forEach((n) => pollNames.add(n));
           publish();
         });
       };
@@ -544,6 +551,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       try {
         ws = new WebSocket(url);
         typingSocket.current = ws;
+        startPoll();
         ws.onmessage = (ev) => {
           let data: any = null;
           try {
@@ -553,14 +561,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
           }
           if (!data) return;
           if (data.type === "state" && Array.isArray(data.names)) {
-            names.clear();
-            data.names.forEach((n: string) => names.add(String(n)));
+            socketNames.clear();
+            data.names.forEach((n: string) => socketNames.add(String(n)));
             publish();
           } else if (data.type === "typing" && data.name) {
-            names.add(String(data.name));
+            socketNames.add(String(data.name));
             publish();
           } else if (data.type === "stopped" && data.name) {
-            names.delete(String(data.name));
+            socketNames.delete(String(data.name));
             publish();
           }
         };
